@@ -1,0 +1,2462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Re-Author — Narrative Therapy Card Game</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts with graceful system fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400;1,500&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap"
+    rel="stylesheet"
+  />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            slatebg: {
+              950: '#0a1012',
+              900: '#0f171a',
+              800: '#172328',
+              700: '#203037',
+              600: '#2b4049',
+            },
+            cream: {
+              50: '#f7f3ec',
+              100: '#e8dfd1',
+              200: '#cfc3af',
+              300: '#a99d8b',
+            },
+            terracotta: '#e07a5f',
+            gold: '#d4a373',
+            sage: '#81b29a',
+            slateblue: '#6a9ec0',
+            plum: '#a984b3',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'Times New Roman', 'serif'],
+            editorial: ['Lora', 'Georgia', 'Times New Roman', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0f171a;
+      background-image:
+        radial-gradient(circle at 15% 8%, rgba(212, 163, 115, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(129, 178, 154, 0.09) 0%, transparent 48%),
+        radial-gradient(circle at 50% 45%, rgba(224, 122, 95, 0.04) 0%, transparent 55%);
+      color: #e8dfd1;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 3D Flip Card */
+    .card-scene {
+      perspective: 1400px;
+      width: 100%;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      min-height: 270px;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.25rem;
+      overflow: hidden;
+    }
+
+    /* Minimal Front Cover */
+    .card-front-cover {
+      background: linear-gradient(155deg, #172328 0%, #0d1417 100%);
+      box-shadow:
+        0 20px 44px -14px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(212, 163, 115, 0.28) inset;
+    }
+
+    /* Prompt Reveal Back */
+    .card-back-prompt {
+      transform: rotateY(180deg);
+      background: linear-gradient(165deg, #1c2b31 0%, #141f24 100%);
+      box-shadow:
+        0 20px 44px -14px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(212, 163, 115, 0.25) inset;
+    }
+
+    /* Smooth accordion for gentler/follow-up */
+    .followup-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s ease, opacity 0.24s ease;
+      opacity: 0;
+    }
+    .followup-panel.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .followup-inner {
+      overflow: hidden;
+    }
+
+    /* Card swap animation */
+    @keyframes deckSwap {
+      0% { opacity: 0.45; transform: translateY(6px) scale(0.99); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-deck-swap {
+      animation: deckSwap 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Subtle amber glow when Stage 5 summary is ready */
+    @keyframes gentlePulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(212, 163, 115, 0.45); }
+      50% { box-shadow: 0 0 18px 2px rgba(212, 163, 115, 0.45); }
+    }
+    .summary-highlight {
+      animation: gentlePulseGlow 2.4s ease-in-out infinite;
+    }
+
+    /* Custom Scrollbars */
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(10, 16, 18, 0.45); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(212, 163, 115, 0.3); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(212, 163, 115, 0.5); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Rendered Markdown styles inside summary card */
+    .summary-markdown p { margin-bottom: 0.5rem; }
+    .summary-markdown p:last-child { margin-bottom: 0; }
+    .summary-markdown ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.5rem; space-y: 0.25rem; }
+    .summary-markdown li { margin-bottom: 0.25rem; }
+    .summary-markdown strong { color: #f7f3ec; font-weight: 600; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold/30 selection:text-cream-50">
+
+  <div class="min-h-screen flex flex-col">
+
+    <!-- 1. COMPACT TOP HEADER BAR -->
+    <header class="sticky top-0 z-30 border-b border-cream-100/10 bg-slatebg-900/95 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 h-[56px] flex items-center justify-between gap-2 sm:gap-4">
+        <!-- Brand + Active Session Pill -->
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-gold/25 to-terracotta/25 border border-gold/40 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 6.5c-2.2-1.5-5.5-2-8-1.5v13c2.5-.5 5.8 0 8 1.5 2.2-1.5 5.5-2 8-1.5V5c-2.5-.5-5.8 0-8 1.5z" />
+              <path d="M12 6.5V19.5" />
+            </svg>
+          </div>
+          <h1 class="font-serif text-base sm:text-lg font-semibold tracking-tight text-cream-50 leading-none shrink-0">
+            Re-Author
+          </h1>
+
+          <!-- Active Session Pill -->
+          <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slatebg-800 border border-gold/25 min-w-0 max-w-[360px]">
+            <span class="w-2 h-2 rounded-full bg-sage shrink-0"></span>
+            <span id="active-session-name" class="text-xs font-medium text-cream-50 truncate">Session 1</span>
+            <span id="active-session-date" class="text-[10px] text-cream-200/70 shrink-0 hidden md:inline"></span>
+            <button
+              id="rename-session-btn"
+              type="button"
+              title="Rename session"
+              aria-label="Rename session"
+              class="p-0.5 rounded text-cream-200/70 hover:text-gold transition shrink-0"
+            >
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+            </button>
+            <span id="active-session-count" class="px-1.5 py-0.5 rounded-full bg-slatebg-950/80 text-[10px] font-semibold text-gold tabular-nums shrink-0">0</span>
+          </div>
+        </div>
+
+        <!-- Header Right Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- AI Settings Gear Button -->
+          <button
+            id="open-settings-btn"
+            type="button"
+            title="AI Summary Settings (Groq / OpenRouter)"
+            aria-label="AI Summary Settings"
+            class="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-slatebg-800 hover:bg-slatebg-700 border border-cream-100/15 text-cream-100 hover:text-gold transition active:scale-95"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span id="settings-active-dot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-sage ring-2 ring-slatebg-900"></span>
+          </button>
+
+          <button
+            id="new-session-btn"
+            type="button"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-terracotta hover:bg-[#ea876c] text-cream-50 text-xs font-semibold shadow-sm transition active:scale-95"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span class="hidden sm:inline">New Session</span>
+            <span class="sm:hidden">New</span>
+          </button>
+
+          <button
+            id="open-log-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slatebg-800 hover:bg-slatebg-700 border border-gold/30 text-cream-100 text-xs font-medium transition active:scale-95"
+          >
+            <svg class="w-3.5 h-3.5 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+            </svg>
+            <span class="hidden sm:inline">Story Log</span>
+            <span class="sm:hidden">Log</span>
+            <span
+              id="log-count-badge"
+              class="inline-flex items-center justify-center min-w-[1.1rem] h-4 px-1 rounded-full bg-gold text-slatebg-950 text-[10px] font-bold"
+            >1</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. VISUAL 5-STAGE PROGRESS ARC INDICATOR -->
+      <div class="border-t border-cream-100/5 bg-slatebg-950/60">
+        <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+          <div id="stage-stepper-bar" class="flex items-center gap-1.5" aria-label="5-Stage Narrative Therapy Arc"></div>
+          <span id="card-counter" class="text-[11px] text-cream-200 font-medium tabular-nums shrink-0 hidden sm:inline">
+            Prompt 1 of 6 in Stage 1
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 flex flex-col gap-4">
+
+      <!-- 3. MAIN WORKSPACE (Side-by-Side on desktop) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+        <!-- LEFT: 3D Flip Card + Navigation Controls -->
+        <section class="lg:col-span-6 flex flex-col">
+          <div class="flex items-center justify-between gap-2 mb-1.5 px-0.5">
+            <span id="stage-mode-label" class="text-[11px] font-semibold uppercase tracking-wider text-gold truncate">
+              Stage 1 of 5 · Externalizing &amp; Naming
+            </span>
+            <span id="card-counter-mobile" class="text-[11px] text-cream-200 font-medium tabular-nums shrink-0 sm:hidden">
+              Prompt 1 of 6 in Stage 1
+            </span>
+          </div>
+
+          <div class="w-full h-1 bg-slatebg-800 rounded-full overflow-hidden mb-2.5">
+            <div
+              id="progress-bar"
+              class="h-full rounded-full transition-all duration-500 ease-out bg-terracotta"
+              style="width: 20%;"
+            ></div>
+          </div>
+
+          <!-- 3D Flip Card -->
+          <div id="card-wrapper" class="card-scene flex-1">
+            <div
+              id="card-inner"
+              class="card-inner"
+              role="button"
+              tabindex="0"
+              aria-label="Interactive narrative therapy card. Click or press Space to flip."
+            >
+              <!-- CARD FRONT (Minimal Cover) -->
+              <div class="card-face card-front-cover flex flex-col items-center justify-center p-6 select-none">
+                <svg class="absolute inset-0 w-full h-full pointer-events-none opacity-65" viewBox="0 0 460 270" preserveAspectRatio="none" aria-hidden="true">
+                  <rect x="10" y="10" width="440" height="250" rx="16" fill="none" stroke="#d4a373" stroke-opacity="0.32" stroke-width="1" />
+                  <rect x="18" y="18" width="424" height="234" rx="12" fill="none" stroke="#d4a373" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="4 6" />
+                </svg>
+                <div class="relative z-10 flex flex-col items-center text-center">
+                  <span
+                    id="cover-stage-badge"
+                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-widest mb-3 border"
+                  ></span>
+                  <h2 class="font-serif text-2xl sm:text-3xl text-cream-50 tracking-tight mb-1.5">
+                    Re-Author
+                  </h2>
+                  <p class="font-editorial italic text-xs sm:text-sm text-cream-200">
+                    Click to flip &amp; reveal prompt
+                  </p>
+                </div>
+              </div>
+
+              <!-- CARD BACK (Prompt Reveal) -->
+              <div class="card-face card-back-prompt flex flex-col justify-between p-5 select-none">
+                <div id="prompt-accent-bar" class="absolute top-0 left-0 right-0 h-1.5 bg-terracotta"></div>
+
+                <!-- Card Top Metadata -->
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span id="prompt-category-dot" class="w-2 h-2 rounded-full shrink-0 bg-terracotta"></span>
+                    <span id="prompt-category-name" class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-cream-200 truncate"></span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="card-saved-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sage/20 text-sage text-[10px] font-semibold">
+                      In Log
+                    </span>
+                    <span id="prompt-card-id" class="text-[10px] font-semibold text-cream-300 tabular-nums shrink-0">#01</span>
+                  </div>
+                </div>
+
+                <!-- Card Middle: Framing, Question, Follow-Up -->
+                <div class="flex-1 flex flex-col justify-center py-3 gap-2 overflow-y-auto custom-scroll">
+                  <p id="prompt-framing" class="font-editorial italic text-xs text-cream-200/85 leading-snug text-center px-1"></p>
+                  <h3 id="prompt-question" class="font-serif text-lg sm:text-[21px] font-semibold text-cream-50 leading-snug text-center px-1"></h3>
+                  <p id="gentler-active-note" class="hidden text-center text-[10px] font-semibold uppercase tracking-wider text-sage">
+                    Gentler version
+                  </p>
+
+                  <div id="followup-panel" class="followup-panel" data-no-flip="true">
+                    <div class="followup-inner">
+                      <div class="mt-1 px-3.5 py-2.5 rounded-xl bg-slatebg-950/75 border border-gold/25 text-center">
+                        <p class="text-[9px] font-semibold uppercase tracking-widest text-gold mb-0.5">Follow-Up Cue</p>
+                        <p id="prompt-followup" class="font-editorial text-xs text-cream-100 leading-snug"></p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Card Bottom Controls -->
+                <div class="pt-2.5 border-t border-cream-100/10 flex items-center justify-between gap-2" data-no-flip="true">
+                  <button
+                    id="gentler-toggle-btn"
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    class="inline-flex items-center gap-1.5 text-[11px] font-medium text-cream-200 hover:text-cream-50 transition cursor-pointer"
+                  >
+                    <span
+                      id="gentler-switch-track"
+                      class="relative inline-flex h-4 w-7 shrink-0 rounded-full bg-cream-100/20 transition-colors duration-200"
+                    >
+                      <span
+                        id="gentler-switch-thumb"
+                        class="inline-block h-3 w-3 rounded-full bg-cream-50 shadow-sm transform translate-x-0.5 translate-y-0.5 transition-transform duration-200"
+                      ></span>
+                    </span>
+                    <span>Gentler version</span>
+                  </button>
+
+                  <button
+                    id="followup-toggle-btn"
+                    type="button"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slatebg-950/60 hover:bg-slatebg-950 border border-cream-100/15 text-cream-100 transition cursor-pointer"
+                  >
+                    <svg id="followup-icon" class="w-3 h-3 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                    <span id="followup-btn-label">Follow-up cue</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Separated Card Navigation Controls -->
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <button
+              id="prev-btn"
+              type="button"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-slatebg-800 hover:bg-slatebg-700 border border-cream-100/15 text-cream-100 text-xs font-medium transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+              <span>Prev Stage</span>
+            </button>
+
+            <div class="flex items-center gap-1.5">
+              <button
+                id="swap-prompt-btn"
+                type="button"
+                title="Cycle through the 6 equivalent prompts in this stage"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slatebg-950/80 hover:bg-slatebg-700 border border-gold/45 text-gold text-xs font-semibold shadow-sm transition active:scale-95"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+                <span>Try Another Question</span>
+              </button>
+
+              <button
+                id="flip-btn"
+                type="button"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slatebg-800 hover:bg-slatebg-700 border border-cream-100/15 text-cream-100 text-xs font-medium transition active:scale-95"
+              >
+                <span id="flip-btn-text">Flip Card</span>
+              </button>
+            </div>
+
+            <button
+              id="next-btn"
+              type="button"
+              class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-gold hover:bg-[#dfb285] text-slatebg-950 text-xs font-semibold shadow transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <span id="next-btn-label">Next Stage</span>
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+          <p id="stage5-completion-hint" class="hidden mt-2 text-center text-[11px] text-gold/90">
+            You've reached Stage 5 with enough reflections — click <strong>Summarize Session</strong> below when you're ready to integrate your story.
+          </p>
+        </section>
+
+        <!-- RIGHT: Reflection Journal Panel -->
+        <aside class="lg:col-span-6 flex flex-col">
+          <div class="flex-1 rounded-2xl bg-slatebg-800 border border-cream-100/10 p-4 flex flex-col shadow-lg shadow-black/20">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <h3 class="font-serif text-base sm:text-lg text-cream-50 font-semibold">Reflection Journal</h3>
+                <span id="journal-stage-pill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0"></span>
+              </div>
+              <span id="char-count" class="text-[11px] text-cream-200/75 tabular-nums shrink-0">0 words</span>
+            </div>
+
+            <p id="journal-prompt-preview" class="font-editorial text-xs text-cream-200 mb-2.5 truncate"></p>
+
+            <label for="reflection-input" class="sr-only">Your reflection response</label>
+            <textarea
+              id="reflection-input"
+              rows="6"
+              placeholder="Write your reflection here... Click 'Add to Session Log' to keep building on this session."
+              class="flex-1 w-full min-h-[160px] rounded-xl bg-slatebg-950/75 border border-cream-100/15 focus:border-gold/60 focus:ring-2 focus:ring-gold/20 outline-none p-3.5 text-sm font-editorial leading-relaxed text-cream-50 placeholder:text-cream-300/60 resize-none transition custom-scroll"
+            ></textarea>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span id="journal-saved-badge" class="hidden inline-flex items-center gap-1 text-[11px] font-medium text-sage bg-sage/15 px-2.5 py-0.5 rounded-full">
+                In ongoing log
+              </span>
+
+              <div class="ml-auto flex items-center gap-2">
+                <button
+                  id="clear-journal-btn"
+                  type="button"
+                  class="px-3 py-1.5 rounded-full text-xs font-medium text-cream-200 hover:text-cream-50 hover:bg-slatebg-700 transition"
+                >
+                  Clear
+                </button>
+                <button
+                  id="save-log-btn"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-terracotta hover:bg-[#ea876c] text-cream-50 text-xs font-semibold shadow-sm transition active:scale-95"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span id="save-btn-text">+ Add to Session Log</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 4. ONGOING SESSION LOG & INTEGRATIVE SUMMARY -->
+      <section aria-label="Ongoing Session Log" class="flex-1 flex flex-col rounded-2xl bg-slatebg-800 border border-gold/25 shadow-xl shadow-black/25 overflow-hidden">
+        <!-- Ongoing Log Header -->
+        <div class="px-4 py-3 bg-slatebg-950/60 border-b border-cream-100/10 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <h2 class="font-serif text-base sm:text-lg font-semibold text-cream-50 truncate">
+              Ongoing Session Log
+            </h2>
+            <span id="ongoing-session-label" class="text-xs text-cream-200/75 truncate hidden sm:inline"></span>
+            <span id="unsaved-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-sage/40 bg-sage/15 text-sage shrink-0">
+              All saved
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span id="ongoing-count-label" class="text-xs text-cream-200/80 tabular-nums mr-1">0 responses</span>
+
+            <!-- Summarize Session Button -->
+            <button
+              id="summarize-session-btn"
+              type="button"
+              disabled
+              title="Log at least 3 responses to generate an integrative reflection summary"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slatebg-700 hover:bg-slatebg-600 border border-gold/45 text-gold text-xs font-semibold shadow-sm transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-slatebg-700"
+            >
+              <svg id="summarize-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6z" />
+              </svg>
+              <span id="summarize-btn-text">Summarize Session</span>
+            </button>
+
+            <button
+              id="save-session-btn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gold hover:bg-[#dfb285] text-slatebg-950 text-xs font-bold shadow transition active:scale-95"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+              <span>Save Session</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline API Error / Fallback Notice -->
+        <div id="summary-error-banner" class="hidden px-4 py-2.5 bg-terracotta/15 border-b border-terracotta/35 text-xs text-cream-50 flex items-center justify-between gap-3">
+          <span id="summary-error-text"></span>
+          <button id="dismiss-error-btn" type="button" class="text-cream-200 hover:text-cream-50 font-semibold shrink-0">Dismiss</button>
+        </div>
+
+        <!-- Integrative Reflection Summary Card -->
+        <div id="summary-card-container" class="hidden px-4 pt-4">
+          <div class="rounded-2xl bg-slatebg-950/75 border border-gold/40 p-4 sm:p-5 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-cream-100/10">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-serif text-base sm:text-lg font-semibold text-cream-50">
+                  Integrative Reflection Summary
+                </h3>
+                <span id="summary-source-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-sage/45 bg-sage/15 text-sage">
+                  Offline Synthesis
+                </span>
+                <span id="summary-timestamp" class="text-[10px] text-cream-300 tabular-nums"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  id="regenerate-summary-btn"
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg bg-slatebg-800 hover:bg-slatebg-700 border border-cream-100/15 text-gold text-[11px] font-medium transition"
+                >
+                  Regenerate
+                </button>
+                <button
+                  id="copy-summary-btn"
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg bg-slatebg-800 hover:bg-slatebg-700 border border-cream-100/15 text-cream-100 text-[11px] font-medium transition"
+                >
+                  Copy Summary
+                </button>
+              </div>
+            </div>
+            <div id="summary-content" class="summary-markdown font-editorial text-xs sm:text-sm text-cream-100 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- Logged Responses List -->
+        <div id="ongoing-log-list" class="p-4 space-y-2.5 overflow-y-auto custom-scroll flex-1 min-h-[180px] max-h-[460px]"></div>
+      </section>
+
+    </main>
+
+    <!-- 5. AI SETTINGS MODAL (Groq / OpenRouter) -->
+    <div id="settings-modal-backdrop" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200 flex items-center justify-center p-4">
+      <div
+        id="settings-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
+        class="w-full max-w-md rounded-3xl bg-slatebg-800 border border-gold/30 shadow-2xl p-6 transform scale-95 transition-transform duration-200"
+      >
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 id="settings-modal-title" class="font-serif text-xl sm:text-2xl text-cream-50 font-semibold">
+              AI Summary Settings
+            </h2>
+            <p class="text-xs text-cream-200 mt-1">
+              Connect a free Groq or OpenRouter key for concise AI-powered reflection summaries. Leave blank to use Offline Synthesis.
+            </p>
+          </div>
+          <button
+            id="close-settings-modal-btn"
+            type="button"
+            aria-label="Close settings modal"
+            class="p-1.5 rounded-full text-cream-200 hover:text-cream-50 hover:bg-slatebg-700 transition"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <form id="settings-form" class="space-y-4">
+          <div>
+            <label for="ai-provider-select" class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1.5">
+              Provider
+            </label>
+            <select
+              id="ai-provider-select"
+              class="w-full rounded-xl bg-slatebg-950 border border-cream-100/15 focus:border-gold/60 focus:ring-2 focus:ring-gold/20 outline-none px-3.5 py-2.5 text-sm text-cream-50 transition"
+            >
+              <option value="groq">Groq (Recommended — Free Tier)</option>
+              <option value="openrouter">OpenRouter</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="ai-model-select" class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1.5">
+              Model
+            </label>
+            <select
+              id="ai-model-select"
+              class="w-full rounded-xl bg-slatebg-950 border border-cream-100/15 focus:border-gold/60 focus:ring-2 focus:ring-gold/20 outline-none px-3.5 py-2.5 text-sm text-cream-50 transition"
+            ></select>
+          </div>
+
+          <div>
+            <label for="ai-key-input" class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1.5">
+              API Key
+            </label>
+            <div class="relative">
+              <input
+                id="ai-key-input"
+                type="password"
+                autocomplete="off"
+                placeholder="gsk_..."
+                class="w-full rounded-xl bg-slatebg-950 border border-cream-100/15 focus:border-gold/60 focus:ring-2 focus:ring-gold/20 outline-none pl-3.5 pr-16 py-2.5 text-sm text-cream-50 placeholder:text-cream-300/50 transition"
+              />
+              <button
+                id="toggle-key-visibility-btn"
+                type="button"
+                class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md text-[11px] font-medium text-cream-200 hover:text-cream-50 hover:bg-slatebg-700 transition"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-slatebg-950/75 border border-cream-100/10 p-3 text-[11px] text-cream-200 leading-relaxed">
+            <strong class="text-sage">Privacy Note:</strong> Your API key is stored only in this browser's <code class="text-gold">localStorage</code> and sent directly to your chosen provider when you click Summarize Session — never to any third-party backend.
+          </div>
+
+          <div class="pt-1 flex items-center justify-between gap-2">
+            <button
+              id="clear-key-btn"
+              type="button"
+              class="px-3 py-2 rounded-full text-xs font-medium text-terracotta hover:bg-terracotta/15 transition"
+            >
+              Clear Key
+            </button>
+            <div class="flex items-center gap-2">
+              <button
+                id="cancel-settings-btn"
+                type="button"
+                class="px-4 py-2 rounded-full text-xs font-medium text-cream-200 hover:text-cream-50 hover:bg-slatebg-700 transition"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                class="px-5 py-2 rounded-full bg-sage hover:bg-[#91c0aa] text-slatebg-950 text-xs font-bold shadow transition active:scale-95"
+              >
+                Save Settings
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 6. SLIDE-OVER STORY LOG DRAWER -->
+    <div id="log-backdrop" class="fixed inset-0 z-40 bg-black/60 opacity-0 pointer-events-none transition-opacity duration-300"></div>
+    <aside
+      id="log-drawer"
+      aria-label="Saved Story Log"
+      class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-lg bg-slatebg-900 border-l border-gold/25 shadow-2xl transform translate-x-full transition-transform duration-300 ease-out flex flex-col"
+    >
+      <div class="p-5 border-b border-cream-100/10 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="font-serif text-xl text-cream-50 font-semibold">Story Log</h2>
+          <p id="drawer-subtitle" class="text-xs text-cream-200 mt-0.5">0 saved sessions</p>
+        </div>
+        <button
+          id="close-log-btn"
+          type="button"
+          aria-label="Close Story Log"
+          class="p-2 rounded-full hover:bg-slatebg-800 text-cream-200 hover:text-cream-50 transition"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div id="log-entries-container" class="flex-1 overflow-y-auto p-5 space-y-4 custom-scroll"></div>
+
+      <div class="px-5 py-4 bg-slatebg-950/80 border-t border-cream-100/10 flex items-center gap-2.5">
+        <button
+          id="copy-log-btn"
+          type="button"
+          class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slatebg-800 hover:bg-slatebg-700 border border-cream-100/10 text-cream-100 text-xs font-medium transition disabled:opacity-40"
+        >
+          <svg class="w-3.5 h-3.5 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          Copy All as Markdown
+        </button>
+        <button
+          id="download-log-btn"
+          type="button"
+          class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-gold hover:bg-[#dfb285] text-slatebg-950 text-xs font-semibold transition disabled:opacity-40"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Download All (.md)
+        </button>
+      </div>
+    </aside>
+
+    <!-- 7. NEW / RENAME SESSION MODAL -->
+    <div id="session-modal-backdrop" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200 flex items-center justify-center p-4">
+      <div
+        id="session-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="session-modal-title"
+        class="w-full max-w-md rounded-3xl bg-slatebg-800 border border-gold/30 shadow-2xl p-6 transform scale-95 transition-transform duration-200"
+      >
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 id="session-modal-title" class="font-serif text-2xl text-cream-50 font-semibold">
+              Start a New Session
+            </h2>
+            <p id="session-modal-subtitle" class="text-xs text-cream-200 mt-1">
+              Name the problem or theme so all your card reflections stay grouped together.
+            </p>
+          </div>
+          <button
+            id="close-session-modal-btn"
+            type="button"
+            aria-label="Close modal"
+            class="p-1.5 rounded-full text-cream-200 hover:text-cream-50 hover:bg-slatebg-700 transition"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <form id="session-modal-form" class="space-y-4">
+          <div>
+            <label for="session-name-input" class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1.5">
+              Session Name
+            </label>
+            <input
+              id="session-name-input"
+              type="text"
+              maxlength="80"
+              placeholder='e.g., "Work Burnout", "Conflict with Sarah", or "Naming Anxiety"'
+              class="w-full rounded-xl bg-slatebg-950 border border-cream-100/15 focus:border-gold/60 focus:ring-2 focus:ring-gold/20 outline-none px-4 py-2.5 text-sm text-cream-50 placeholder:text-cream-300/50 transition"
+              required
+            />
+          </div>
+
+          <div>
+            <label for="session-note-input" class="block text-xs font-semibold uppercase tracking-wider text-cream-200 mb-1.5">
+              Problem / Focus Note <span class="font-normal normal-case text-cream-300/70">(optional)</span>
+            </label>
+            <textarea
+              id="session-note-input"
+              rows="2"
+              maxlength="240"
+              placeholder="A brief sentence about what feels heavy right now..."
+              class="w-full rounded-xl bg-slatebg-950 border border-cream-100/15 focus:border-gold/60 focus:ring-2 focus:ring-gold/20 outline-none px-4 py-2.5 text-sm text-cream-50 placeholder:text-cream-300/50 resize-none transition"
+            ></textarea>
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-2">
+            <button
+              id="cancel-session-modal-btn"
+              type="button"
+              class="px-4 py-2 rounded-full text-xs font-medium text-cream-200 hover:text-cream-50 hover:bg-slatebg-700 transition"
+            >
+              Cancel
+            </button>
+            <button
+              id="submit-session-modal-btn"
+              type="submit"
+              class="px-5 py-2.5 rounded-full bg-terracotta hover:bg-[#ea876c] text-cream-50 text-xs sm:text-sm font-semibold shadow-md transition active:scale-95"
+            >
+              Create Session
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div
+      id="toast"
+      role="status"
+      aria-live="polite"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full bg-cream-100 text-slatebg-950 text-xs sm:text-sm font-semibold shadow-2xl border border-gold/40 opacity-0 pointer-events-none transition-all duration-300 translate-y-2"
+    ></div>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // =========================================================
+      // 1. CATEGORIES & 30-CARD DECK (5 Stages x 6 Prompts Each)
+      // =========================================================
+      const CATEGORIES = [
+        { id: 'externalizing', stage: 1, label: 'Externalizing & Naming', shortLabel: 'Externalizing', color: '#e07a5f' },
+        { id: 'mapping', stage: 2, label: 'Mapping & Deconstructing', shortLabel: 'Mapping', color: '#d4a373' },
+        { id: 'outcomes', stage: 3, label: 'Unique Outcomes', shortLabel: 'Unique Outcomes', color: '#81b29a' },
+        { id: 'values', stage: 4, label: 'Values & Identity', shortLabel: 'Values', color: '#6a9ec0' },
+        { id: 'reauthoring', stage: 5, label: 'Re-Authoring & Action', shortLabel: 'Re-Authoring', color: '#a984b3' },
+      ];
+
+      const CATEGORY_MAP = {};
+      CATEGORIES.forEach((cat) => { CATEGORY_MAP[cat.id] = cat; });
+
+      const DECK = [
+        // Stage 1: Externalizing & Naming
+        {
+          id: 1, stage: 1, category: 'externalizing',
+          framing: 'Treating the struggle as a visitor creates breathing room between it and you.',
+          question: 'If this problem were an uninvited guest in your room, what name would you give it?',
+          gentler: 'If this feeling had a simple nickname—like a character knocking on the door—what might you call it?',
+          followUp: 'How does the room feel different once that guest has a name and a seat across from you?',
+        },
+        {
+          id: 2, stage: 1, category: 'externalizing',
+          framing: 'Problems love to act as if they are the whole book rather than just one chapter.',
+          question: 'What title would fit the chapter this problem has been trying to write for you?',
+          gentler: 'If today’s struggle were a short chapter heading, what honest phrase would capture it?',
+          followUp: 'What do you notice about that title—does it feel too loud, too narrow, or just right?',
+        },
+        {
+          id: 3, stage: 1, category: 'externalizing',
+          framing: 'Noticing the sensory footprint of a struggle turns a vague fog into something concrete.',
+          question: 'When this problem shows up, what does it look like, sound like, or feel like in your body?',
+          gentler: 'Where do you usually notice a hint of this stress first—like tension, noise, or heaviness?',
+          followUp: 'If you could place that sensation gently beside you instead of inside you, what shifts?',
+        },
+        {
+          id: 4, stage: 1, category: 'externalizing',
+          framing: 'Metaphors let us step outside a problem and observe how it moves.',
+          question: 'If you had to describe this struggle as a weather pattern or a character in a story, what would it be?',
+          gentler: 'Does this moment feel more like fog, wind, a storm cloud, or a heavy backpack?',
+          followUp: 'What kind of gear or shelter naturally helps when that kind of weather passes through?',
+        },
+        {
+          id: 5, stage: 1, category: 'externalizing',
+          framing: 'You are not the problem; the problem is a pattern you are encountering right now.',
+          question: 'What label makes this problem easier to look at from the outside instead of feeling trapped inside it?',
+          gentler: 'What plain, non-judgmental word describes what is hanging over you today?',
+          followUp: 'How does speaking about it with that outside label change your posture or breath?',
+        },
+        {
+          id: 6, stage: 1, category: 'externalizing',
+          framing: 'Catching the problem at the doorstep makes it much easier to decide how to respond.',
+          question: 'How does this problem introduce itself when it first arrives in your day?',
+          gentler: 'What is the very first clue that this challenge has walked into your day?',
+          followUp: 'If you greeted it at the door by name, what would you say first?',
+        },
+
+        // Stage 2: Mapping & Deconstructing
+        {
+          id: 7, stage: 2, category: 'mapping',
+          framing: 'Tracing where a struggle leaves footprints helps you see the whole map instead of just the fog.',
+          question: 'Where in your daily life does this problem try to take up the most space?',
+          gentler: 'Which small part of your week feels the weight of this most right now?',
+          followUp: 'Which corner of your life has it NOT been able to take over?',
+        },
+        {
+          id: 8, stage: 2, category: 'mapping',
+          framing: 'Problems often arrive wearing disguises—urgency, perfection, or silence.',
+          question: 'What tricks, rules, or excuses does it use to pull you into its corner?',
+          gentler: 'When this challenge shows up, what is the first nudge or thought it usually whispers?',
+          followUp: 'Once you spot that trick early, what small move helps you step back?',
+        },
+        {
+          id: 9, stage: 2, category: 'mapping',
+          framing: 'A dominant story feels permanent only until you examine its volume and timing.',
+          question: 'When is this problem at its loudest, and what usually feeds it?',
+          gentler: 'Are there certain times of day or situations where this tends to feel heavier?',
+          followUp: 'What does that pattern tell you about what helps turn the volume down?',
+        },
+        {
+          id: 10, stage: 2, category: 'mapping',
+          framing: 'Understanding the cost of a story helps clarify what you want to reclaim.',
+          question: 'What has this problem quietly convinced you to give up or avoid?',
+          gentler: 'What is one simple joy or calm habit that this challenge tends to crowd out?',
+          followUp: 'Why does reclaiming even a tiny piece of that matter to you right now?',
+        },
+        {
+          id: 11, stage: 2, category: 'mapping',
+          framing: 'Many inner critics are just old rules borrowed from family, work, or culture.',
+          question: 'If this problem had a megaphone, what message would it keep repeating to you?',
+          gentler: 'What short headline does this worry like to repeat when it wants your attention?',
+          followUp: 'Where did you first hear that message—and does it still fit who you are today?',
+        },
+        {
+          id: 12, stage: 2, category: 'mapping',
+          framing: 'Examining a story’s ripple effects reveals why you want a different relationship with it.',
+          question: 'How does believing this problem’s story affect the way you treat yourself or others?',
+          gentler: 'When this stress is in the driver’s seat, how does your tone with yourself change?',
+          followUp: 'What would shift if you refused to let it dictate that tone for one afternoon?',
+        },
+
+        // Stage 3: Unique Outcomes
+        {
+          id: 13, stage: 3, category: 'outcomes',
+          framing: 'No problem writes every page. Even tiny exceptions are proof that another story exists.',
+          question: 'Think of a recent moment—even a small one—when this problem had less of a hold on you. What was happening?',
+          gentler: 'Can you recall even a brief moment recently when things felt a notch steadier?',
+          followUp: 'What were you doing differently in that moment—even if it seemed ordinary?',
+        },
+        {
+          id: 14, stage: 3, category: 'outcomes',
+          framing: 'Quiet resistance counts just as much as bold breakthroughs.',
+          question: 'When was the last time you acted in a way that surprised the problem?',
+          gentler: 'When did you recently choose a helpful step even while feeling unsure?',
+          followUp: 'How did you gather the steadiness to make that move?',
+        },
+        {
+          id: 15, stage: 3, category: 'outcomes',
+          framing: 'Small steps are the building blocks of a counter-story.',
+          question: 'What is a tiny step you have taken recently that kept this problem from getting everything it wanted?',
+          gentler: 'What is one small boundary or pause you kept this week that felt right?',
+          followUp: 'What did taking that tiny step make possible next?',
+        },
+        {
+          id: 16, stage: 3, category: 'outcomes',
+          framing: 'Remembering near-misses weakens the problem’s claim to total control.',
+          question: 'Describe a day or situation where you expected this problem to take over, and it did not quite succeed.',
+          gentler: 'Think of one moment that turned out a little gentler than your worry predicted.',
+          followUp: 'What helped you navigate it differently than the problem expected?',
+        },
+        {
+          id: 17, stage: 3, category: 'outcomes',
+          framing: 'Noticeable relief often leaves clear clues about your own skills.',
+          question: 'What were you doing differently the last time you felt even 10% lighter around this issue?',
+          gentler: 'What is one simple thing—a place, person, or habit—that usually gives you a little breathing room?',
+          followUp: 'How could you borrow a piece of that for the rest of your week?',
+        },
+        {
+          id: 18, stage: 3, category: 'outcomes',
+          framing: 'Others often spot our strength before we trust it ourselves.',
+          question: 'Who in your life would be least surprised to hear about a moment when you stood up to this problem?',
+          gentler: 'If a supportive friend watched how you got through this week, what would they notice?',
+          followUp: 'What do they see in you that you sometimes forget to credit?',
+        },
+
+        // Stage 4: Values & Identity
+        {
+          id: 19, stage: 4, category: 'values',
+          framing: 'We hurt most around things we genuinely care about.',
+          question: 'What does the way you handled that moment say about what really matters to you?',
+          gentler: 'Beneath the stress of this situation, what good thing are you hoping to protect?',
+          followUp: 'How can you honor that value in a gentle way this week?',
+        },
+        {
+          id: 20, stage: 4, category: 'values',
+          framing: 'Resilience is a toolkit of lived qualities you already carry.',
+          question: 'What personal quality or strength showed up when you pushed back against the problem?',
+          gentler: 'What is one quiet quality you brought with you to get through hard moments?',
+          followUp: 'Where else in your life have you seen that same quality at work?',
+        },
+        {
+          id: 21, stage: 4, category: 'values',
+          framing: 'Every refusal to give up completely points toward a deeply held commitment.',
+          question: 'Why do you think it was important to you not to let the problem have the final word there?',
+          gentler: 'What felt worth protecting when you decided not to give in completely?',
+          followUp: 'What does knowing that help you remember on heavier days?',
+        },
+        {
+          id: 22, stage: 4, category: 'values',
+          framing: 'Seeing yourself through caring eyes helps anchor a preferred identity.',
+          question: 'If someone who cares about you watched that moment, what would they say it shows about your character?',
+          gentler: 'What kind word would a close friend use to describe how you handled this?',
+          followUp: 'How does it feel to let that description sit alongside your own story?',
+        },
+        {
+          id: 23, stage: 4, category: 'values',
+          framing: 'Problems clash directly with the values we want to live by.',
+          question: 'Which of your core values does this problem tend to step on—and which one did you protect?',
+          gentler: 'What matters most to you about how you show up in weeks like this?',
+          followUp: 'What would it look like to put that protected value slightly more in front tomorrow?',
+        },
+        {
+          id: 24, stage: 4, category: 'values',
+          framing: 'Identity becomes visible through repeated acts, not just through labels.',
+          question: 'What past action from your life best reflects the kind of person you want to be here?',
+          gentler: 'What is one small thing you have done that felt genuinely like "you"?',
+          followUp: 'What value was quietly steering your hands in that moment?',
+        },
+
+        // Stage 5: Re-Authoring & Action
+        {
+          id: 25, stage: 5, category: 'reauthoring',
+          framing: 'Re-authoring happens one ordinary, believable choice at a time.',
+          question: 'Based on what you uncovered today, what is one small action you could take this week that fits your preferred story?',
+          gentler: 'What is one low-pressure step that feels kind and doable in the next few days?',
+          followUp: 'How will you notice or appreciate yourself once you take that step?',
+        },
+        {
+          id: 26, stage: 5, category: 'reauthoring',
+          framing: 'Every chapter needs a title that reflects the growth inside it, not just the struggle.',
+          question: 'If you were to rename this chapter of your life starting tomorrow, what would you call it?',
+          gentler: 'If your life right now were a book chapter, what hopeful and honest title would fit?',
+          followUp: 'What first sentence would you write on page one of that renamed chapter?',
+        },
+        {
+          id: 27, stage: 5, category: 'reauthoring',
+          framing: 'Carrying one clear reminder helps keep old patterns from slipping back unnoticed.',
+          question: 'What is one reminder or boundary you want to carry with you the next time this problem tries to show up?',
+          gentler: 'What short phrase would you like to keep in your pocket for the next stressful day?',
+          followUp: 'Where could you put that reminder so you actually see it when it counts?',
+        },
+        {
+          id: 28, stage: 5, category: 'reauthoring',
+          framing: 'Small shifts compound when you keep honoring what matters to you.',
+          question: 'If you kept leaning into the value you named in Stage 4, what would look slightly different a month from now?',
+          gentler: 'What is one small sign next month that would tell you things are moving gently forward?',
+          followUp: 'Which tiny choice today quietly moves you in that direction?',
+        },
+        {
+          id: 29, stage: 5, category: 'reauthoring',
+          framing: 'New stories grow stronger when someone else can witness them.',
+          question: 'Who could witness, support, or check in with you on this new direction?',
+          gentler: 'Who feels safe enough to share even a small piece of this new direction with?',
+          followUp: 'What kind of encouragement would feel most helpful from them?',
+        },
+        {
+          id: 30, stage: 5, category: 'reauthoring',
+          framing: 'Momentum begins with the smallest step you actually believe in.',
+          question: 'What is the smallest, most doable way to honor the story you want to live today?',
+          gentler: 'What single five-minute act today would feel like a quiet vote for yourself?',
+          followUp: 'When today would feel like the easiest time to give yourself that moment?',
+        },
+      ];
+
+      const STAGE_POOLS = CATEGORIES.map((cat) => DECK.filter((c) => c.stage === cat.stage));
+
+      function createRandomStagePromptIndices() {
+        return STAGE_POOLS.map((pool) => Math.floor(Math.random() * pool.length));
+      }
+
+      // =========================================================
+      // 2. AI PROVIDERS & LOCALSTORAGE KEYS
+      // =========================================================
+      const SESSIONS_KEY = 'reauthor_sessions_v3';
+      const ACTIVE_SESSION_KEY = 'reauthor_active_session_id';
+      const AI_SETTINGS_KEY = 'reauthor_ai_settings_v1';
+
+      const AI_PROVIDERS = {
+        groq: {
+          label: 'Groq AI',
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          placeholder: 'gsk_...',
+          models: [
+            { id: 'openai/gpt-oss-120b', label: 'openai/gpt-oss-120b (Balanced)' },
+            { id: 'openai/gpt-oss-20b', label: 'openai/gpt-oss-20b (Fastest)' },
+            { id: 'llama-3.3-70b-versatile', label: 'llama-3.3-70b-versatile' },
+          ],
+        },
+        openrouter: {
+          label: 'OpenRouter AI',
+          endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+          placeholder: 'sk-or-...',
+          models: [
+            { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'llama-3.3-70b-instruct:free' },
+            { id: 'openai/gpt-oss-20b:free', label: 'openai/gpt-oss-20b:free' },
+          ],
+        },
+      };
+
+      const SYSTEM_PROMPT = [
+        'You are a concise narrative therapy guide synthesizing a user’s card-game reflections.',
+        'Respond strictly under 120 words using this exact 4-part Markdown format:',
+        '',
+        '**Your Story Shift:** 2 sentences max weaving the user’s exact words (problem story -> preferred direction).',
+        '',
+        '**Core Strength / Tension:**',
+        '- 1 or 2 short bullets spotting a genuine strength or subtle tension in their responses.',
+        '',
+        '**This Week\'s Anchor:** 1 concrete, actionable sentence.',
+        '',
+        '**Closing Question:** 1 reflective question to sit with.',
+      ].join('\n');
+
+      function loadAISettings() {
+        try {
+          const raw = localStorage.getItem(AI_SETTINGS_KEY);
+          if (!raw) return { provider: 'groq', model: 'openai/gpt-oss-120b', apiKey: '' };
+          const parsed = JSON.parse(raw);
+          const provider = parsed.provider === 'openrouter' ? 'openrouter' : 'groq';
+          const validModels = AI_PROVIDERS[provider].models.map((m) => m.id);
+          const model = validModels.includes(parsed.model) ? parsed.model : validModels[0];
+          return {
+            provider,
+            model,
+            apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',
+          };
+        } catch (err) {
+          return { provider: 'groq', model: 'openai/gpt-oss-120b', apiKey: '' };
+        }
+      }
+
+      function saveAISettings(settings) {
+        try {
+          localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings));
+        } catch (err) {
+          showToast('Could not save AI settings to browser storage.');
+        }
+      }
+
+      function formatShortDate(iso) {
+        try {
+          return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function formatTimeStamp(iso) {
+        try {
+          return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function createSessionObject(name, note) {
+        const now = new Date().toISOString();
+        return {
+          id: 'sess-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          name: String(name || 'Untitled Session').trim(),
+          note: String(note || '').trim(),
+          createdAt: now,
+          updatedAt: now,
+          entries: {},
+          summary: null,
+        };
+      }
+
+      function loadSessionsFromStorage() {
+        try {
+          const raw = localStorage.getItem(SESSIONS_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function loadActiveSessionId() {
+        try {
+          return localStorage.getItem(ACTIVE_SESSION_KEY);
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function persistSessions() {
+        try {
+          localStorage.setItem(SESSIONS_KEY, JSON.stringify(state.sessions));
+          if (state.activeSessionId) {
+            localStorage.setItem(ACTIVE_SESSION_KEY, state.activeSessionId);
+          }
+        } catch (err) {
+          showToast('Could not save to browser storage.');
+        }
+      }
+
+      function initSessionState() {
+        const sessions = loadSessionsFromStorage();
+        let activeId = loadActiveSessionId();
+        if (sessions.length === 0) {
+          const first = createSessionObject('Session 1', '');
+          sessions.push(first);
+          activeId = first.id;
+        } else if (!activeId || !sessions.some((s) => s.id === activeId)) {
+          activeId = sessions[0].id;
+        }
+        return { sessions, activeId };
+      }
+
+      const initial = initSessionState();
+
+      const state = {
+        currentStageIndex: 0,
+        stagePromptIndices: createRandomStagePromptIndices(),
+        isFlipped: true,
+        isGentler: false,
+        isFollowUpOpen: false,
+        sessions: initial.sessions,
+        activeSessionId: initial.activeId,
+        expandedSessionIds: new Set([initial.activeId]),
+        confirmDeleteSessionId: null,
+        modalMode: 'create',
+        editingSessionId: null,
+        hasUnsavedChanges: false,
+        aiSettings: loadAISettings(),
+        isSummarizing: false,
+      };
+
+      persistSessions();
+
+      function getActiveSession() {
+        let session = state.sessions.find((s) => s.id === state.activeSessionId);
+        if (!session) {
+          if (state.sessions.length === 0) {
+            session = createSessionObject('Session 1', '');
+            state.sessions.unshift(session);
+          } else {
+            session = state.sessions[0];
+          }
+          state.activeSessionId = session.id;
+          persistSessions();
+        }
+        if (!session.entries || typeof session.entries !== 'object') {
+          session.entries = {};
+        }
+        return session;
+      }
+
+      function getSessionEntryCount(session) {
+        if (!session || !session.entries || typeof session.entries !== 'object') return 0;
+        return Object.keys(session.entries).length;
+      }
+
+      function getStageEntryCount(session, stageNumber) {
+        if (!session || !session.entries) return 0;
+        return Object.values(session.entries).filter((e) => Number(e.stage) === Number(stageNumber)).length;
+      }
+
+      // =========================================================
+      // 3. DOM ELEMENT REFERENCES
+      // =========================================================
+      const el = {
+        openSettingsBtn: document.getElementById('open-settings-btn'),
+        settingsActiveDot: document.getElementById('settings-active-dot'),
+        newSessionBtn: document.getElementById('new-session-btn'),
+        openLogBtn: document.getElementById('open-log-btn'),
+        logCountBadge: document.getElementById('log-count-badge'),
+
+        activeSessionName: document.getElementById('active-session-name'),
+        activeSessionDate: document.getElementById('active-session-date'),
+        renameSessionBtn: document.getElementById('rename-session-btn'),
+        activeSessionCount: document.getElementById('active-session-count'),
+
+        stageStepperBar: document.getElementById('stage-stepper-bar'),
+        stageModeLabel: document.getElementById('stage-mode-label'),
+        cardCounter: document.getElementById('card-counter'),
+        cardCounterMobile: document.getElementById('card-counter-mobile'),
+        progressBar: document.getElementById('progress-bar'),
+
+        cardWrapper: document.getElementById('card-wrapper'),
+        cardInner: document.getElementById('card-inner'),
+        coverStageBadge: document.getElementById('cover-stage-badge'),
+        promptAccentBar: document.getElementById('prompt-accent-bar'),
+        promptCategoryDot: document.getElementById('prompt-category-dot'),
+        promptCategoryName: document.getElementById('prompt-category-name'),
+        cardSavedBadge: document.getElementById('card-saved-badge'),
+        promptCardId: document.getElementById('prompt-card-id'),
+        promptFraming: document.getElementById('prompt-framing'),
+        promptQuestion: document.getElementById('prompt-question'),
+        gentlerActiveNote: document.getElementById('gentler-active-note'),
+        followupPanel: document.getElementById('followup-panel'),
+        promptFollowup: document.getElementById('prompt-followup'),
+        gentlerToggleBtn: document.getElementById('gentler-toggle-btn'),
+        gentlerSwitchTrack: document.getElementById('gentler-switch-track'),
+        gentlerSwitchThumb: document.getElementById('gentler-switch-thumb'),
+        followupToggleBtn: document.getElementById('followup-toggle-btn'),
+        followupIcon: document.getElementById('followup-icon'),
+        followupBtnLabel: document.getElementById('followup-btn-label'),
+
+        prevBtn: document.getElementById('prev-btn'),
+        swapPromptBtn: document.getElementById('swap-prompt-btn'),
+        flipBtn: document.getElementById('flip-btn'),
+        flipBtnText: document.getElementById('flip-btn-text'),
+        nextBtn: document.getElementById('next-btn'),
+        nextBtnLabel: document.getElementById('next-btn-label'),
+        stage5CompletionHint: document.getElementById('stage5-completion-hint'),
+
+        journalStagePill: document.getElementById('journal-stage-pill'),
+        journalPromptPreview: document.getElementById('journal-prompt-preview'),
+        reflectionInput: document.getElementById('reflection-input'),
+        charCount: document.getElementById('char-count'),
+        journalSavedBadge: document.getElementById('journal-saved-badge'),
+        clearJournalBtn: document.getElementById('clear-journal-btn'),
+        saveLogBtn: document.getElementById('save-log-btn'),
+        saveBtnText: document.getElementById('save-btn-text'),
+
+        ongoingSessionLabel: document.getElementById('ongoing-session-label'),
+        unsavedStatusPill: document.getElementById('unsaved-status-pill'),
+        ongoingCountLabel: document.getElementById('ongoing-count-label'),
+        summarizeSessionBtn: document.getElementById('summarize-session-btn'),
+        summarizeIcon: document.getElementById('summarize-icon'),
+        summarizeBtnText: document.getElementById('summarize-btn-text'),
+        saveSessionBtn: document.getElementById('save-session-btn'),
+        summaryErrorBanner: document.getElementById('summary-error-banner'),
+        summaryErrorText: document.getElementById('summary-error-text'),
+        dismissErrorBtn: document.getElementById('dismiss-error-btn'),
+        summaryCardContainer: document.getElementById('summary-card-container'),
+        summarySourceBadge: document.getElementById('summary-source-badge'),
+        summaryTimestamp: document.getElementById('summary-timestamp'),
+        regenerateSummaryBtn: document.getElementById('regenerate-summary-btn'),
+        copySummaryBtn: document.getElementById('copy-summary-btn'),
+        summaryContent: document.getElementById('summary-content'),
+        ongoingLogList: document.getElementById('ongoing-log-list'),
+
+        settingsModalBackdrop: document.getElementById('settings-modal-backdrop'),
+        settingsModal: document.getElementById('settings-modal'),
+        closeSettingsModalBtn: document.getElementById('close-settings-modal-btn'),
+        settingsForm: document.getElementById('settings-form'),
+        aiProviderSelect: document.getElementById('ai-provider-select'),
+        aiModelSelect: document.getElementById('ai-model-select'),
+        aiKeyInput: document.getElementById('ai-key-input'),
+        toggleKeyVisibilityBtn: document.getElementById('toggle-key-visibility-btn'),
+        clearKeyBtn: document.getElementById('clear-key-btn'),
+        cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
+
+        logBackdrop: document.getElementById('log-backdrop'),
+        logDrawer: document.getElementById('log-drawer'),
+        drawerSubtitle: document.getElementById('drawer-subtitle'),
+        closeLogBtn: document.getElementById('close-log-btn'),
+        logEntriesContainer: document.getElementById('log-entries-container'),
+        copyLogBtn: document.getElementById('copy-log-btn'),
+        downloadLogBtn: document.getElementById('download-log-btn'),
+
+        sessionModalBackdrop: document.getElementById('session-modal-backdrop'),
+        sessionModal: document.getElementById('session-modal'),
+        sessionModalTitle: document.getElementById('session-modal-title'),
+        sessionModalSubtitle: document.getElementById('session-modal-subtitle'),
+        closeSessionModalBtn: document.getElementById('close-session-modal-btn'),
+        sessionModalForm: document.getElementById('session-modal-form'),
+        sessionNameInput: document.getElementById('session-name-input'),
+        sessionNoteInput: document.getElementById('session-note-input'),
+        cancelSessionModalBtn: document.getElementById('cancel-session-modal-btn'),
+        submitSessionModalBtn: document.getElementById('submit-session-modal-btn'),
+
+        toast: document.getElementById('toast'),
+      };
+
+      // =========================================================
+      // 4. UTILITIES & MARKDOWN RENDERER
+      // =========================================================
+      let toastTimer = null;
+
+      function showToast(message) {
+        el.toast.textContent = message;
+        el.toast.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+        }, 2600);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderSafeMarkdown(mdText) {
+        const lines = String(mdText || '').split('\n');
+        let html = '';
+        let inList = false;
+
+        const formatInline = (text) =>
+          escapeHtml(text)
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+        lines.forEach((rawLine) => {
+          const line = rawLine.trim();
+          if (!line) {
+            if (inList) { html += '</ul>'; inList = false; }
+            return;
+          }
+          if (line.startsWith('- ') || line.startsWith('* ')) {
+            if (!inList) { html += '<ul>'; inList = true; }
+            html += '<li>' + formatInline(line.slice(2)) + '</li>';
+          } else {
+            if (inList) { html += '</ul>'; inList = false; }
+            html += '<p>' + formatInline(line) + '</p>';
+          }
+        });
+        if (inList) html += '</ul>';
+        return html;
+      }
+
+      function formatWordCount(text) {
+        const trimmed = String(text || '').trim();
+        if (!trimmed) return '0 words';
+        const count = trimmed.split(/\s+/).length;
+        return count + (count === 1 ? ' word' : ' words');
+      }
+
+      function getCurrentCard() {
+        const pool = STAGE_POOLS[state.currentStageIndex] || STAGE_POOLS[0];
+        const idx = state.stagePromptIndices[state.currentStageIndex] || 0;
+        return pool[idx % pool.length];
+      }
+
+      function copyTextToClipboard(text, successMsg) {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.style.position = 'fixed';
+        temp.style.left = '-9999px';
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (err) {
+          showToast('Could not copy automatically.');
+        }
+        document.body.removeChild(temp);
+      }
+
+      function triggerMarkdownDownload(content, filename) {
+        const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+
+      function animateCardSwap() {
+        el.cardWrapper.classList.remove('animate-deck-swap');
+        void el.cardWrapper.offsetWidth;
+        el.cardWrapper.classList.add('animate-deck-swap');
+      }
+
+      // =========================================================
+      // 5. SUMMARIZE SESSION (AI + OFFLINE FALLBACK)
+      // =========================================================
+      function buildSessionTranscript(session) {
+        const entries = Object.values(session.entries || {}).sort(
+          (a, b) => new Date(a.savedAt) - new Date(b.savedAt)
+        );
+        const lines = ['Session Name: ' + session.name];
+        if (session.note) lines.push('Focus Note: ' + session.note);
+        lines.push('');
+        entries.forEach((entry, i) => {
+          const cat = CATEGORY_MAP[entry.category] || CATEGORIES[0];
+          lines.push((i + 1) + '. [Stage ' + cat.stage + ' - ' + cat.label + '] ' + entry.promptUsed);
+          lines.push('Response: ' + entry.reflection);
+          lines.push('');
+        });
+        return lines.join('\n');
+      }
+
+      function generateOfflineSynthesis(session) {
+        const entries = Object.values(session.entries || {}).sort(
+          (a, b) => new Date(a.savedAt) - new Date(b.savedAt)
+        );
+        const byStage = (stage) => entries.filter((e) => Number(e.stage) === stage);
+        const shorten = (txt, max = 90) => {
+          const clean = String(txt || '').replace(/\s+/g, ' ').trim();
+          return clean.length > max ? clean.slice(0, max - 1) + '…' : clean;
+        };
+
+        const s1 = byStage(1)[0];
+        const s2 = byStage(2)[0];
+        const s3 = byStage(3)[0];
+        const s4 = byStage(4)[0];
+        const s5 = byStage(5)[0];
+
+        const shiftStart = s1
+          ? 'You externalized this challenge as "' + shorten(s1.reflection, 65) + '"'
+          : 'You paused to look closely at "' + shorten(session.name, 50) + '"';
+        const shiftEnd = s3
+          ? ', yet noticed an opening when "' + shorten(s3.reflection, 65) + '."'
+          : s5
+          ? ', and began charting a new direction: "' + shorten(s5.reflection, 65) + '."'
+          : ', creating room to choose how you respond next.';
+
+        const bullets = [];
+        if (s2) bullets.push('- Pattern spotted: "' + shorten(s2.reflection, 75) + '"');
+        if (s4) bullets.push('- Value protected: "' + shorten(s4.reflection, 75) + '"');
+        if (bullets.length === 0 && entries[0]) {
+          bullets.push('- You stayed honest and observant across ' + entries.length + ' reflections.');
+        }
+
+        const anchor = s5
+          ? 'Lean into your own next step this week: "' + shorten(s5.reflection, 95) + '"'
+          : 'Pick one moment this week to notice the pattern early and take a five-minute pause before reacting.';
+
+        const question = s4
+          ? 'How can you honor what matters most to you ("' + shorten(s4.reflection, 55) + '") even when stress feels loud?'
+          : 'If this problem had less of a say tomorrow, what small choice would feel most like you?';
+
+        return [
+          '**Your Story Shift:** ' + shiftStart + shiftEnd,
+          '',
+          '**Core Strength / Tension:**',
+          bullets.join('\n'),
+          '',
+          "**This Week's Anchor:** " + anchor,
+          '',
+          '**Closing Question:** ' + question,
+        ].join('\n');
+      }
+
+      async function callOpenAICompatibleAPI(session, settings) {
+          const providerCfg = AI_PROVIDERS[settings.provider] || AI_PROVIDERS.groq;
+          
+      const LAMBDA_URL = 'https://befnq63fnv3rf7tl33r4chr6ei0ftdvl.lambda-url.us-east-1.on.aws/';
+
+        const response = await fetch(LAMBDA_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: settings.model || 'openai/gpt-oss-120b',
+            messages: [
+              { role: 'system', content: SYSTEM_PROMPT },
+              { role: 'user', content: buildSessionTranscript(session) },
+            ],
+          }),
+        });
+
+        if (!response.ok) {
+          let detail = '';
+          try {
+            const errJson = await response.json();
+            detail = (errJson && errJson.error && errJson.error.message) ? errJson.error.message : '';
+          } catch (_) {
+            detail = '';
+          }
+          throw new Error(providerCfg.label + ' returned HTTP ' + response.status + (detail ? ': ' + detail : ''));
+        }
+
+        const data = await response.json();
+        const text = data && data.choices && data.choices[0] && data.choices[0].message
+          ? String(data.choices[0].message.content || '').trim()
+          : '';
+        if (!text) {
+          throw new Error('Empty response received from ' + providerCfg.label + '.');
+        }
+        return text;
+      }
+
+      async function runSummarizeSession() {
+        const session = getActiveSession();
+        const count = getSessionEntryCount(session);
+        if (count < 3) {
+          showToast('Log at least 3 responses to summarize your session.');
+          return;
+        }
+        if (state.isSummarizing) return;
+
+        el.summaryErrorBanner.classList.add('hidden');
+        state.isSummarizing = true;
+        renderSummaryControls();
+
+        const hasKey = Boolean(state.aiSettings && state.aiSettings.apiKey);
+        if (hasKey) {
+          try {
+            const aiText = await callOpenAICompatibleAPI(session, state.aiSettings);
+            const providerCfg = AI_PROVIDERS[state.aiSettings.provider] || AI_PROVIDERS.groq;
+            session.summary = {
+              text: aiText,
+              source: providerCfg.label,
+              model: state.aiSettings.model,
+              timestamp: new Date().toISOString(),
+            };
+            session.updatedAt = new Date().toISOString();
+            persistSessions();
+            showToast('Integrative summary generated via ' + providerCfg.label);
+          } catch (err) {
+            const offlineText = generateOfflineSynthesis(session);
+            session.summary = {
+              text: offlineText,
+              source: 'Offline Synthesis',
+              model: 'local-fallback',
+              timestamp: new Date().toISOString(),
+            };
+            session.updatedAt = new Date().toISOString();
+            persistSessions();
+            el.summaryErrorText.textContent =
+              'AI request failed (' + err.message + '). Showing Offline Synthesis fallback instead.';
+            el.summaryErrorBanner.classList.remove('hidden');
+          }
+        } else {
+          const offlineText = generateOfflineSynthesis(session);
+          session.summary = {
+            text: offlineText,
+            source: 'Offline Synthesis',
+            model: 'local-template',
+            timestamp: new Date().toISOString(),
+          };
+          session.updatedAt = new Date().toISOString();
+          persistSessions();
+          showToast('Offline summary generated (add a Groq key in Settings for AI)');
+        }
+
+        state.isSummarizing = false;
+        renderSummaryControls();
+        renderSummaryCard();
+        renderStoryLog();
+      }
+
+      // =========================================================
+      // 6. RENDERING
+      // =========================================================
+      function renderSettingsIndicator() {
+        const hasKey = Boolean(state.aiSettings && state.aiSettings.apiKey);
+        el.settingsActiveDot.classList.toggle('hidden', !hasKey);
+      }
+
+      function populateModelSelect(provider, selectedModel) {
+        const cfg = AI_PROVIDERS[provider] || AI_PROVIDERS.groq;
+        el.aiModelSelect.innerHTML = cfg.models
+          .map((m) => '<option value="' + escapeHtml(m.id) + '">' + escapeHtml(m.label) + '</option>')
+          .join('');
+        el.aiModelSelect.value = cfg.models.some((m) => m.id === selectedModel)
+          ? selectedModel
+          : cfg.models[0].id;
+        el.aiKeyInput.placeholder = cfg.placeholder;
+      }
+
+      function renderSummaryControls() {
+        const session = getActiveSession();
+        const count = getSessionEntryCount(session);
+        const hasStage5 = getStageEntryCount(session, 5) > 0;
+        const canSummarize = count >= 3;
+        const shouldHighlight = canSummarize && (hasStage5 || count >= 5) && !session.summary;
+
+        el.summarizeSessionBtn.disabled = !canSummarize || state.isSummarizing;
+        el.summarizeSessionBtn.classList.toggle('summary-highlight', shouldHighlight);
+        el.summarizeSessionBtn.classList.toggle('bg-gold/20', shouldHighlight);
+
+        if (state.isSummarizing) {
+          el.summarizeBtnText.textContent = 'Summarizing...';
+          el.summarizeIcon.classList.add('animate-spin');
+        } else {
+          el.summarizeBtnText.textContent = session.summary ? 'Regenerate Summary' : 'Summarize Session';
+          el.summarizeIcon.classList.remove('animate-spin');
+        }
+
+        const showHint = state.currentStageIndex === 4 && canSummarize && !session.summary;
+        el.stage5CompletionHint.classList.toggle('hidden', !showHint);
+      }
+
+      function renderSummaryCard() {
+        const session = getActiveSession();
+        if (!session.summary || !session.summary.text) {
+          el.summaryCardContainer.classList.add('hidden');
+          return;
+        }
+        el.summaryCardContainer.classList.remove('hidden');
+        el.summarySourceBadge.textContent = session.summary.source || 'Offline Synthesis';
+        el.summaryTimestamp.textContent = session.summary.timestamp ? formatTimeStamp(session.summary.timestamp) : '';
+        el.summaryContent.innerHTML = renderSafeMarkdown(session.summary.text);
+      }
+
+      function renderActiveSessionBanner() {
+        const session = getActiveSession();
+        const count = getSessionEntryCount(session);
+        el.activeSessionName.textContent = session.name;
+        el.activeSessionDate.textContent = '• ' + formatShortDate(session.createdAt);
+        el.activeSessionCount.textContent = String(count);
+        el.ongoingSessionLabel.textContent = '— ' + session.name + ' (' + formatShortDate(session.createdAt) + ')';
+        el.ongoingCountLabel.textContent = count + (count === 1 ? ' response' : ' responses');
+
+        if (state.hasUnsavedChanges) {
+          el.unsavedStatusPill.textContent = 'Unsaved changes';
+          el.unsavedStatusPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-terracotta/50 bg-terracotta/20 text-terracotta shrink-0';
+        } else {
+          el.unsavedStatusPill.textContent = 'ALL SAVED';
+          el.unsavedStatusPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-sage/40 bg-sage/15 text-sage shrink-0';
+        }
+
+        renderSummaryControls();
+        renderSummaryCard();
+      }
+
+      function renderLogBadge() {
+        const totalSessions = state.sessions.length;
+        el.logCountBadge.textContent = String(totalSessions);
+        el.drawerSubtitle.textContent = totalSessions + (totalSessions === 1 ? ' saved session' : ' saved sessions');
+        el.copyLogBtn.disabled = totalSessions === 0;
+        el.downloadLogBtn.disabled = totalSessions === 0;
+      }
+
+      function renderStageStepper() {
+        const session = getActiveSession();
+        el.stageStepperBar.innerHTML = CATEGORIES.map((cat, idx) => {
+          const isActive = state.currentStageIndex === idx;
+          const isDone = getStageEntryCount(session, cat.stage) > 0;
+          const classes = isActive
+            ? 'bg-cream-100 text-slatebg-950 border-cream-100 shadow-md shadow-black/20 font-semibold'
+            : isDone
+            ? 'bg-sage/20 text-cream-50 border-sage/45 hover:bg-sage/30 font-medium'
+            : 'bg-slatebg-800 text-cream-200 border-cream-100/15 hover:bg-slatebg-700 hover:text-cream-50 font-medium';
+          const indicator = isDone && !isActive
+            ? '<span class="text-sage font-bold text-[10px]">✓</span>'
+            : '<span class="w-2 h-2 rounded-full shrink-0" style="background-color: ' + cat.color + '"></span>';
+          const connector = idx < CATEGORIES.length - 1
+            ? '<span class="text-cream-300/40 text-xs shrink-0 select-none">›</span>'
+            : '';
+
+          return (
+            '<button type="button" data-stage-idx="' + idx + '" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs border transition active:scale-95 ' + classes + '">' +
+              indicator +
+              '<span>' + cat.stage + '. ' + escapeHtml(cat.shortLabel) + '</span>' +
+            '</button>' +
+            connector
+          );
+        }).join('');
+
+        el.stageStepperBar.querySelectorAll('button[data-stage-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => goToStage(Number(btn.dataset.stageIdx), true));
+        });
+      }
+
+      function renderCard() {
+        const stageIdx = state.currentStageIndex;
+        const pool = STAGE_POOLS[stageIdx];
+        const promptIdx = state.stagePromptIndices[stageIdx] % pool.length;
+        const card = getCurrentCard();
+        const cat = CATEGORY_MAP[card.category] || CATEGORIES[0];
+        const session = getActiveSession();
+        const existingEntry = session.entries[String(card.id)];
+        const counterText = 'Prompt ' + (promptIdx + 1) + ' of ' + pool.length + ' in Stage ' + cat.stage;
+
+        el.stageModeLabel.textContent = 'Stage ' + cat.stage + ' of 5 · ' + cat.label;
+        el.cardCounter.textContent = counterText;
+        el.cardCounterMobile.textContent = counterText;
+
+        const pct = ((stageIdx + 1) / CATEGORIES.length) * 100;
+        el.progressBar.style.width = pct + '%';
+        el.progressBar.style.backgroundColor = cat.color;
+
+        el.coverStageBadge.textContent = 'Stage ' + cat.stage + ' of 5 · ' + cat.shortLabel;
+        el.coverStageBadge.style.color = cat.color;
+        el.coverStageBadge.style.borderColor = cat.color + '88';
+        el.coverStageBadge.style.backgroundColor = cat.color + '1F';
+
+        el.promptAccentBar.style.backgroundColor = cat.color;
+        el.promptCategoryDot.style.backgroundColor = cat.color;
+        el.promptCategoryName.textContent = 'Stage ' + cat.stage + ' · ' + cat.label;
+        el.promptCardId.textContent = '#' + String(card.id).padStart(2, '0');
+        el.cardSavedBadge.classList.toggle('hidden', !existingEntry);
+        el.promptFraming.textContent = '"' + card.framing + '"';
+
+        const activeQuestion = state.isGentler ? card.gentler : card.question;
+        el.promptQuestion.textContent = activeQuestion;
+        el.gentlerActiveNote.classList.toggle('hidden', !state.isGentler);
+
+        el.gentlerToggleBtn.setAttribute('aria-checked', String(state.isGentler));
+        if (state.isGentler) {
+          el.gentlerSwitchTrack.style.backgroundColor = cat.color;
+          el.gentlerSwitchThumb.style.transform = 'translate(1.125rem, 0.125rem)';
+        } else {
+          el.gentlerSwitchTrack.style.backgroundColor = 'rgba(232, 223, 209, 0.2)';
+          el.gentlerSwitchThumb.style.transform = 'translate(0.125rem, 0.125rem)';
+        }
+
+        el.promptFollowup.textContent = card.followUp;
+        el.followupPanel.classList.toggle('is-open', state.isFollowUpOpen);
+        el.followupIcon.style.transform = state.isFollowUpOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        el.followupBtnLabel.textContent = state.isFollowUpOpen ? 'Hide follow-up' : 'Follow-up cue';
+
+        el.cardInner.classList.toggle('is-flipped', state.isFlipped);
+        el.flipBtnText.textContent = state.isFlipped ? 'Flip Card' : 'Reveal Prompt';
+
+        el.prevBtn.disabled = stageIdx === 0;
+        el.nextBtn.disabled = stageIdx >= CATEGORIES.length - 1;
+        el.nextBtnLabel.textContent = stageIdx === CATEGORIES.length - 1 ? 'Final Stage' : 'Next Stage';
+
+        el.journalStagePill.textContent = 'Stage ' + cat.stage + ' of 5';
+        el.journalStagePill.style.color = cat.color;
+        el.journalStagePill.style.borderColor = cat.color + '66';
+        el.journalStagePill.style.backgroundColor = cat.color + '1F';
+        el.journalPromptPreview.textContent = state.isFlipped
+          ? activeQuestion
+          : 'Flip the card when you are ready to reveal and reflect on this prompt.';
+
+        el.journalSavedBadge.classList.toggle('hidden', !existingEntry);
+        el.saveBtnText.textContent = existingEntry ? 'Update in Log' : '+ Add to Session Log';
+
+        renderActiveSessionBanner();
+      }
+
+      function syncJournalInputForCurrentCard() {
+        const card = getCurrentCard();
+        const session = getActiveSession();
+        const existing = session.entries[String(card.id)];
+        el.reflectionInput.value = existing ? existing.reflection : '';
+        el.charCount.textContent = formatWordCount(el.reflectionInput.value);
+      }
+
+      function renderOngoingSessionLog() {
+        const session = getActiveSession();
+        const entriesArr = Object.values(session.entries || {}).sort(
+          (a, b) => new Date(a.savedAt) - new Date(b.savedAt)
+        );
+
+        if (entriesArr.length === 0) {
+          el.ongoingLogList.innerHTML =
+            '<div class="h-full min-h-[130px] flex flex-col items-center justify-center text-center py-6 px-4">' +
+              '<p class="font-serif text-sm text-cream-100 mb-1">No responses in this session yet</p>' +
+              '<p class="text-xs text-cream-200/70 max-w-md">Answer a card above and click <strong class="text-cream-50">+ Add to Session Log</strong>. Once you log 3+ responses, click <strong class="text-gold">Summarize Session</strong> for a concise integrative reflection.</p>' +
+            '</div>';
+          return;
+        }
+
+        el.ongoingLogList.innerHTML = entriesArr.map((entry, idx) => {
+          const cat = CATEGORY_MAP[entry.category] || CATEGORIES[0];
+          return (
+            '<div class="rounded-xl bg-slatebg-950/65 border border-cream-100/10 p-3 flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-4 hover:border-gold/30 transition">' +
+              '<div class="sm:w-[38%] shrink-0 space-y-1">' +
+                '<div class="flex items-center gap-1.5 flex-wrap">' +
+                  '<span class="text-[10px] font-bold text-gold tabular-nums">' + (idx + 1) + '.</span>' +
+                  '<span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border" style="color: ' + cat.color + '; border-color: ' + cat.color + '66; background-color: ' + cat.color + '1F">' +
+                    'S' + cat.stage + ' · ' + escapeHtml(cat.shortLabel) +
+                  '</span>' +
+                '</div>' +
+                '<p class="font-serif text-xs sm:text-[13px] font-medium text-cream-50 leading-snug">' +
+                  escapeHtml(entry.promptUsed) +
+                '</p>' +
+              '</div>' +
+              '<div class="flex-1 min-w-0 sm:border-l sm:border-cream-100/10 sm:pl-4">' +
+                '<p class="font-editorial text-xs sm:text-[13px] text-cream-100 leading-relaxed whitespace-pre-wrap">' +
+                  escapeHtml(entry.reflection) +
+                '</p>' +
+              '</div>' +
+              '<div class="flex items-center gap-1.5 shrink-0 sm:flex-col sm:items-end">' +
+                '<button type="button" data-ongoing-edit-card="' + escapeHtml(entry.cardId) + '" class="px-2.5 py-1 rounded-lg bg-slatebg-800 hover:bg-slatebg-700 text-gold text-[11px] font-medium transition">Edit</button>' +
+                '<button type="button" data-ongoing-remove-card="' + escapeHtml(entry.cardId) + '" class="px-2 py-1 rounded-lg text-cream-300 hover:text-terracotta hover:bg-terracotta/10 text-[11px] font-medium transition">Remove</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        el.ongoingLogList.querySelectorAll('[data-ongoing-edit-card]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cardId = Number(btn.dataset.ongoingEditCard);
+            const stageIdx = STAGE_POOLS.findIndex((pool) => pool.some((c) => c.id === cardId));
+            if (stageIdx >= 0) {
+              const promptIdx = STAGE_POOLS[stageIdx].findIndex((c) => c.id === cardId);
+              state.stagePromptIndices[stageIdx] = promptIdx >= 0 ? promptIdx : 0;
+              goToStage(stageIdx, true);
+            }
+            el.reflectionInput.focus();
+          });
+        });
+
+        el.ongoingLogList.querySelectorAll('[data-ongoing-remove-card]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cardId = String(btn.dataset.ongoingRemoveCard);
+            const session = getActiveSession();
+            if (!session.entries || !session.entries[cardId]) return;
+            delete session.entries[cardId];
+            state.hasUnsavedChanges = true;
+            renderStageStepper();
+            renderCard();
+            syncJournalInputForCurrentCard();
+            renderOngoingSessionLog();
+            showToast('Removed from ongoing log');
+          });
+        });
+      }
+
+      function formatSessionMarkdown(session) {
+        const entriesArr = Object.values(session.entries || {}).sort(
+          (a, b) => new Date(a.savedAt) - new Date(b.savedAt)
+        );
+        let out = '## ' + session.name + ' — ' + formatShortDate(session.createdAt) + '\n';
+        out += session.note ? '> ' + session.note + '\n\n' : '\n';
+        if (entriesArr.length === 0) {
+          out += '*No reflections saved yet.*\n\n';
+        } else {
+          entriesArr.forEach((entry, index) => {
+            const cat = CATEGORY_MAP[entry.category] || CATEGORIES[0];
+            out += '### ' + (index + 1) + '. ' + cat.label + ' (Stage ' + cat.stage + ')\n';
+            out += '**Prompt:** ' + entry.promptUsed + (entry.usedGentler ? ' *(Gentler version)*' : '') + '\n\n';
+            out += entry.reflection + '\n\n';
+          });
+        }
+        if (session.summary && session.summary.text) {
+          out += '### Integrative Reflection Summary (' + (session.summary.source || 'Offline Synthesis') + ')\n\n';
+          out += session.summary.text + '\n\n';
+        }
+        out += '---\n\n';
+        return out;
+      }
+
+      function generateAllMarkdown() {
+        const sorted = state.sessions.slice().sort(
+          (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+        );
+        const header = '# Re-Author — Story Log\nExported: ' + new Date().toLocaleString() + '\n\n---\n\n';
+        return header + sorted.map(formatSessionMarkdown).join('');
+      }
+
+      function renderStoryLog() {
+        renderLogBadge();
+        if (state.sessions.length === 0) {
+          el.logEntriesContainer.innerHTML =
+            '<div class="h-full flex flex-col items-center justify-center text-center py-12 px-4">' +
+              '<p class="font-serif text-lg text-cream-100 mb-1">Your story log is open</p>' +
+              '<p class="text-xs text-cream-200 max-w-[240px] leading-relaxed">Start a session and save card reflections to see them grouped by date and theme.</p>' +
+            '</div>';
+          return;
+        }
+
+        const sorted = state.sessions.slice().sort(
+          (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+        );
+
+        el.logEntriesContainer.innerHTML = sorted.map((session) => {
+          const isActive = session.id === state.activeSessionId;
+          const isExpanded = state.expandedSessionIds.has(session.id);
+          const isConfirmingDelete = state.confirmDeleteSessionId === session.id;
+          const entriesArr = Object.values(session.entries || {}).sort(
+            (a, b) => new Date(a.savedAt) - new Date(b.savedAt)
+          );
+          const count = entriesArr.length;
+          const hasSummary = Boolean(session.summary && session.summary.text);
+
+          const summaryPreviewHtml = hasSummary
+            ? '<div class="rounded-xl bg-slatebg-950/80 border border-gold/30 p-3 space-y-1">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<span class="text-[10px] font-semibold uppercase tracking-wider text-gold">Integrative Summary</span>' +
+                  '<span class="text-[10px] text-sage">' + escapeHtml(session.summary.source || 'Offline') + '</span>' +
+                '</div>' +
+                '<div class="summary-markdown font-editorial text-xs text-cream-100/90 leading-snug">' +
+                  renderSafeMarkdown(session.summary.text) +
+                '</div>' +
+              '</div>'
+            : '';
+
+          const entriesHtml = count === 0
+            ? '<p class="text-xs italic text-cream-300 py-2">No reflections saved in this session yet.</p>'
+            : entriesArr.map((entry) => {
+                const cat = CATEGORY_MAP[entry.category] || CATEGORIES[0];
+                return (
+                  '<div class="rounded-xl bg-slatebg-950/65 border border-cream-100/10 p-3 space-y-1.5">' +
+                    '<div class="flex items-start justify-between gap-2">' +
+                      '<span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border" style="color: ' + cat.color + '; border-color: ' + cat.color + '66; background-color: ' + cat.color + '1F">' +
+                        'Stage ' + cat.stage + ' · ' + escapeHtml(cat.shortLabel) +
+                      '</span>' +
+                      '<button type="button" data-delete-entry-session="' + escapeHtml(session.id) + '" data-delete-entry-card="' + escapeHtml(entry.cardId) + '" title="Delete reflection" class="text-cream-300 hover:text-terracotta transition p-0.5">' +
+                        '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                          '<polyline points="3 6 5 6 21 6"></polyline>' +
+                          '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>' +
+                        '</svg>' +
+                      '</button>' +
+                    '</div>' +
+                    '<p class="font-serif text-[13px] font-medium text-cream-50 leading-snug">' + escapeHtml(entry.promptUsed) + '</p>' +
+                    '<p class="font-editorial text-xs text-cream-100 leading-relaxed whitespace-pre-wrap pl-3 border-l-2" style="border-color: ' + cat.color + 'AA">' + escapeHtml(entry.reflection) + '</p>' +
+                  '</div>'
+                );
+              }).join('');
+
+          const deleteHtml = isConfirmingDelete
+            ? '<div class="ml-auto flex items-center gap-1.5">' +
+                '<button type="button" data-confirm-delete-session="' + escapeHtml(session.id) + '" class="px-2.5 py-1.5 rounded-lg bg-terracotta text-cream-50 text-[11px] font-semibold transition">Confirm</button>' +
+                '<button type="button" data-cancel-delete-session="true" class="px-2 py-1.5 rounded-lg bg-slatebg-900 text-cream-200 text-[11px] font-medium transition">Cancel</button>' +
+              '</div>'
+            : '<button type="button" data-request-delete-session="' + escapeHtml(session.id) + '" class="ml-auto px-2 py-1.5 rounded-lg text-cream-300 hover:text-terracotta hover:bg-terracotta/10 text-[11px] font-medium transition">Delete</button>';
+
+          return (
+            '<article class="rounded-2xl bg-slatebg-800 border ' + (isActive ? 'border-gold/55' : 'border-cream-100/10') + ' overflow-hidden">' +
+              '<div class="p-4 space-y-2.5">' +
+                '<div class="flex items-start justify-between gap-2">' +
+                  '<div class="min-w-0">' +
+                    '<div class="flex items-center gap-2 flex-wrap">' +
+                      '<h3 class="font-serif text-base font-semibold text-cream-50 truncate">' + escapeHtml(session.name) + '</h3>' +
+                      (isActive ? '<span class="px-2 py-0.5 rounded-full bg-sage/25 text-cream-50 border border-sage/40 text-[10px] font-semibold uppercase tracking-wider">Active</span>' : '') +
+                      (hasSummary ? '<span class="px-2 py-0.5 rounded-full bg-gold/15 text-gold border border-gold/40 text-[10px] font-semibold">Summarized</span>' : '') +
+                    '</div>' +
+                    '<p class="text-[11px] text-cream-200/75 mt-0.5">' + formatShortDate(session.createdAt) + ' • ' + count + (count === 1 ? ' reflection' : ' reflections') + '</p>' +
+                    (session.note ? '<p class="text-xs text-cream-200 mt-1">' + escapeHtml(session.note) + '</p>' : '') +
+                  '</div>' +
+                  '<button type="button" data-rename-session="' + escapeHtml(session.id) + '" title="Rename session" class="p-1.5 rounded-lg text-cream-300 hover:text-gold hover:bg-slatebg-700 transition shrink-0">' +
+                    '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                      '<path d="M12 20h9"></path>' +
+                      '<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>' +
+                    '</svg>' +
+                  '</button>' +
+                '</div>' +
+                '<div class="flex flex-wrap items-center gap-1.5 pt-1">' +
+                  '<button type="button" data-toggle-session="' + escapeHtml(session.id) + '" class="px-2.5 py-1.5 rounded-lg bg-slatebg-950/70 hover:bg-slatebg-700 text-cream-100 text-[11px] font-medium transition">' +
+                    (isExpanded ? 'Collapse' : 'Expand') +
+                  '</button>' +
+                  (!isActive
+                    ? '<button type="button" data-resume-session="' + escapeHtml(session.id) + '" class="px-2.5 py-1.5 rounded-lg bg-sage/25 hover:bg-sage/35 text-cream-50 border border-sage/40 text-[11px] font-semibold transition">Load</button>'
+                    : '') +
+                  '<button type="button" data-export-session="' + escapeHtml(session.id) + '" class="px-2.5 py-1.5 rounded-lg bg-slatebg-950/70 hover:bg-slatebg-700 text-gold text-[11px] font-medium transition">Export (.md)</button>' +
+                  deleteHtml +
+                '</div>' +
+              '</div>' +
+              (isExpanded ? '<div class="px-4 pb-4 pt-2 border-t border-cream-100/10 space-y-2.5">' + summaryPreviewHtml + entriesHtml + '</div>' : '') +
+            '</article>'
+          );
+        }).join('');
+
+        el.logEntriesContainer.querySelectorAll('[data-toggle-session]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.toggleSession;
+            if (state.expandedSessionIds.has(id)) state.expandedSessionIds.delete(id);
+            else state.expandedSessionIds.add(id);
+            renderStoryLog();
+          });
+        });
+
+        el.logEntriesContainer.querySelectorAll('[data-resume-session]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeSessionId = btn.dataset.resumeSession;
+            state.confirmDeleteSessionId = null;
+            state.hasUnsavedChanges = false;
+            el.summaryErrorBanner.classList.add('hidden');
+            persistSessions();
+            renderStageStepper();
+            renderCard();
+            syncJournalInputForCurrentCard();
+            renderOngoingSessionLog();
+            renderStoryLog();
+            closeDrawer();
+            showToast('Session loaded');
+          });
+        });
+
+        el.logEntriesContainer.querySelectorAll('[data-rename-session]').forEach((btn) => {
+          btn.addEventListener('click', () => openSessionModal('rename', btn.dataset.renameSession));
+        });
+
+        el.logEntriesContainer.querySelectorAll('[data-export-session]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const session = state.sessions.find((s) => s.id === btn.dataset.exportSession);
+            if (!session) return;
+            const md = '# Re-Author — ' + session.name + '\nDate: ' + formatShortDate(session.createdAt) + '\n\n' + formatSessionMarkdown(session);
+            const slug = session.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'session';
+            triggerMarkdownDownload(md, 're-author-' + slug + '.md');
+            showToast('Session exported (.md)');
+          });
+        });
+
+        el.logEntriesContainer.querySelectorAll('[data-request-delete-session]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.confirmDeleteSessionId = btn.dataset.requestDeleteSession;
+            renderStoryLog();
+          });
+        });
+
+        el.logEntriesContainer.querySelectorAll('[data-cancel-delete-session]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.confirmDeleteSessionId = null;
+            renderStoryLog();
+          });
+        });
+
+        el.logEntriesContainer.querySelectorAll('[data-confirm-delete-session]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.confirmDeleteSession;
+            state.sessions = state.sessions.filter((s) => s.id !== id);
+            state.expandedSessionIds.delete(id);
+            state.confirmDeleteSessionId = null;
+            if (state.activeSessionId === id) {
+              state.activeSessionId = state.sessions[0] ? state.sessions[0].id : null;
+            }
+            getActiveSession();
+            persistSessions();
+            renderStageStepper();
+            renderCard();
+            syncJournalInputForCurrentCard();
+            renderOngoingSessionLog();
+            renderStoryLog();
+            showToast('Session deleted');
+          });
+        });
+
+        el.logEntriesContainer.querySelectorAll('[data-delete-entry-card]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sessId = btn.dataset.deleteEntrySession;
+            const cardId = String(btn.dataset.deleteEntryCard);
+            const session = state.sessions.find((s) => s.id === sessId);
+            if (!session || !session.entries) return;
+            delete session.entries[cardId];
+            session.updatedAt = new Date().toISOString();
+            persistSessions();
+            renderStageStepper();
+            renderCard();
+            syncJournalInputForCurrentCard();
+            renderOngoingSessionLog();
+            renderStoryLog();
+            showToast('Reflection deleted');
+          });
+        });
+      }
+
+      // =========================================================
+      // 7. NAVIGATION & MODAL ACTIONS
+      // =========================================================
+      function goToStage(newStageIdx, revealImmediately) {
+        if (newStageIdx < 0 || newStageIdx >= CATEGORIES.length) return;
+        state.currentStageIndex = newStageIdx;
+        state.isGentler = false;
+        state.isFollowUpOpen = false;
+        state.isFlipped = Boolean(revealImmediately);
+        renderStageStepper();
+        animateCardSwap();
+        renderCard();
+        syncJournalInputForCurrentCard();
+      }
+
+      function cyclePromptInCurrentStage() {
+        const stageIdx = state.currentStageIndex;
+        const pool = STAGE_POOLS[stageIdx];
+        state.stagePromptIndices[stageIdx] = (state.stagePromptIndices[stageIdx] + 1) % pool.length;
+        state.isGentler = false;
+        state.isFollowUpOpen = false;
+        state.isFlipped = true;
+        animateCardSwap();
+        renderCard();
+        syncJournalInputForCurrentCard();
+        showToast('Prompt ' + (state.stagePromptIndices[stageIdx] + 1) + ' of ' + pool.length + ' in Stage ' + (stageIdx + 1));
+      }
+
+      function toggleFlip() {
+        state.isFlipped = !state.isFlipped;
+        renderCard();
+      }
+
+      function openSettingsModal() {
+        el.aiProviderSelect.value = state.aiSettings.provider;
+        populateModelSelect(state.aiSettings.provider, state.aiSettings.model);
+        el.aiKeyInput.value = state.aiSettings.apiKey || '';
+        el.aiKeyInput.type = 'password';
+        el.toggleKeyVisibilityBtn.textContent = 'Show';
+        el.settingsModalBackdrop.classList.remove('opacity-0', 'pointer-events-none');
+        el.settingsModal.classList.remove('scale-95');
+      }
+
+      function closeSettingsModal() {
+        el.settingsModalBackdrop.classList.add('opacity-0', 'pointer-events-none');
+        el.settingsModal.classList.add('scale-95');
+      }
+
+      function openDrawer() {
+        state.confirmDeleteSessionId = null;
+        renderStoryLog();
+        el.logBackdrop.classList.remove('opacity-0', 'pointer-events-none');
+        el.logDrawer.classList.remove('translate-x-full');
+      }
+
+      function closeDrawer() {
+        state.confirmDeleteSessionId = null;
+        el.logBackdrop.classList.add('opacity-0', 'pointer-events-none');
+        el.logDrawer.classList.add('translate-x-full');
+      }
+
+      function openSessionModal(mode, sessionId) {
+        state.modalMode = mode || 'create';
+        state.editingSessionId = sessionId || null;
+
+        if (state.modalMode === 'rename') {
+          const target = state.sessions.find((s) => s.id === state.editingSessionId) || getActiveSession();
+          state.editingSessionId = target.id;
+          el.sessionModalTitle.textContent = 'Rename Session';
+          el.sessionModalSubtitle.textContent = 'Update the name or focus note for this session.';
+          el.submitSessionModalBtn.textContent = 'Save Changes';
+          el.sessionNameInput.value = target.name;
+          el.sessionNoteInput.value = target.note || '';
+        } else {
+          el.sessionModalTitle.textContent = 'Start a New Session';
+          el.sessionModalSubtitle.textContent = 'Name the problem or theme so all your card reflections stay grouped together.';
+          el.submitSessionModalBtn.textContent = 'Create Session';
+          el.sessionNameInput.value = '';
+          el.sessionNoteInput.value = '';
+        }
+
+        el.sessionModalBackdrop.classList.remove('opacity-0', 'pointer-events-none');
+        el.sessionModal.classList.remove('scale-95');
+        setTimeout(() => el.sessionNameInput.focus(), 60);
+      }
+
+      function closeSessionModal() {
+        el.sessionModalBackdrop.classList.add('opacity-0', 'pointer-events-none');
+        el.sessionModal.classList.add('scale-95');
+      }
+
+      // =========================================================
+      // 8. EVENT LISTENERS
+      // =========================================================
+      el.openSettingsBtn.addEventListener('click', openSettingsModal);
+      el.closeSettingsModalBtn.addEventListener('click', closeSettingsModal);
+      el.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+      el.settingsModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.settingsModalBackdrop) closeSettingsModal();
+      });
+
+      el.aiProviderSelect.addEventListener('change', () => {
+        populateModelSelect(el.aiProviderSelect.value, '');
+      });
+
+      el.toggleKeyVisibilityBtn.addEventListener('click', () => {
+        const isHidden = el.aiKeyInput.type === 'password';
+        el.aiKeyInput.type = isHidden ? 'text' : 'password';
+        el.toggleKeyVisibilityBtn.textContent = isHidden ? 'Hide' : 'Show';
+      });
+
+      el.clearKeyBtn.addEventListener('click', () => {
+        el.aiKeyInput.value = '';
+        state.aiSettings.apiKey = '';
+        saveAISettings(state.aiSettings);
+        renderSettingsIndicator();
+        showToast('API key cleared — using Offline Synthesis');
+      });
+
+      el.settingsForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.aiSettings = {
+          provider: el.aiProviderSelect.value,
+          model: el.aiModelSelect.value,
+          apiKey: el.aiKeyInput.value.trim(),
+        };
+        saveAISettings(state.aiSettings);
+        renderSettingsIndicator();
+        closeSettingsModal();
+        showToast(state.aiSettings.apiKey
+          ? 'AI settings saved (' + AI_PROVIDERS[state.aiSettings.provider].label + ')'
+          : 'Settings saved (Offline Synthesis active)');
+      });
+
+      el.newSessionBtn.addEventListener('click', () => openSessionModal('create'));
+      el.renameSessionBtn.addEventListener('click', () => openSessionModal('rename', state.activeSessionId));
+      el.closeSessionModalBtn.addEventListener('click', closeSessionModal);
+      el.cancelSessionModalBtn.addEventListener('click', closeSessionModal);
+      el.sessionModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.sessionModalBackdrop) closeSessionModal();
+      });
+
+      el.sessionModalForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = el.sessionNameInput.value.trim();
+        const note = el.sessionNoteInput.value.trim();
+        if (!name) return;
+
+        if (state.modalMode === 'rename' && state.editingSessionId) {
+          const target = state.sessions.find((s) => s.id === state.editingSessionId);
+          if (target) {
+            target.name = name;
+            target.note = note;
+            target.updatedAt = new Date().toISOString();
+            persistSessions();
+            renderCard();
+            renderStoryLog();
+            showToast('Session updated');
+          }
+        } else {
+          const newSession = createSessionObject(name, note);
+          state.sessions.unshift(newSession);
+          state.activeSessionId = newSession.id;
+          state.expandedSessionIds.add(newSession.id);
+          state.hasUnsavedChanges = false;
+          state.currentStageIndex = 0;
+          state.stagePromptIndices = createRandomStagePromptIndices();
+          state.isFlipped = true;
+          state.isGentler = false;
+          state.isFollowUpOpen = false;
+          el.summaryErrorBanner.classList.add('hidden');
+          persistSessions();
+          renderStageStepper();
+          animateCardSwap();
+          renderCard();
+          syncJournalInputForCurrentCard();
+          renderOngoingSessionLog();
+          renderLogBadge();
+          showToast('Started "' + name + '" at Stage 1');
+        }
+        closeSessionModal();
+      });
+
+      el.cardInner.addEventListener('click', (e) => {
+        if (e.target.closest('[data-no-flip="true"]')) return;
+        toggleFlip();
+      });
+
+      el.cardInner.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleFlip();
+        }
+      });
+
+      el.flipBtn.addEventListener('click', toggleFlip);
+
+      el.gentlerToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.isGentler = !state.isGentler;
+        renderCard();
+      });
+
+      el.followupToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.isFollowUpOpen = !state.isFollowUpOpen;
+        renderCard();
+      });
+
+      el.prevBtn.addEventListener('click', () => goToStage(state.currentStageIndex - 1, true));
+      el.nextBtn.addEventListener('click', () => goToStage(state.currentStageIndex + 1, true));
+      el.swapPromptBtn.addEventListener('click', cyclePromptInCurrentStage);
+
+      el.reflectionInput.addEventListener('input', () => {
+        el.charCount.textContent = formatWordCount(el.reflectionInput.value);
+      });
+
+      el.clearJournalBtn.addEventListener('click', () => {
+        el.reflectionInput.value = '';
+        el.charCount.textContent = '0 words';
+        el.reflectionInput.focus();
+      });
+
+      el.saveLogBtn.addEventListener('click', () => {
+        const text = el.reflectionInput.value.trim();
+        if (!text) {
+          showToast('Write a reflection first');
+          el.reflectionInput.focus();
+          return;
+        }
+
+        const card = getCurrentCard();
+        const session = getActiveSession();
+        const key = String(card.id);
+        const isUpdate = Boolean(session.entries[key]);
+
+        session.entries[key] = {
+          cardId: card.id,
+          stage: card.stage,
+          category: card.category,
+          promptUsed: state.isGentler ? card.gentler : card.question,
+          usedGentler: state.isGentler,
+          reflection: text,
+          savedAt: new Date().toISOString(),
+        };
+        session.updatedAt = new Date().toISOString();
+        state.hasUnsavedChanges = true;
+
+        renderStageStepper();
+        renderCard();
+        renderOngoingSessionLog();
+        showToast(isUpdate ? 'Updated in ongoing log' : 'Added to ongoing log');
+      });
+
+      el.summarizeSessionBtn.addEventListener('click', runSummarizeSession);
+      el.regenerateSummaryBtn.addEventListener('click', runSummarizeSession);
+      el.dismissErrorBtn.addEventListener('click', () => {
+        el.summaryErrorBanner.classList.add('hidden');
+      });
+
+      el.copySummaryBtn.addEventListener('click', () => {
+        const session = getActiveSession();
+        if (!session.summary || !session.summary.text) return;
+        copyTextToClipboard(session.summary.text, 'Summary copied');
+      });
+
+      el.saveSessionBtn.addEventListener('click', () => {
+        const session = getActiveSession();
+        const count = getSessionEntryCount(session);
+        session.updatedAt = new Date().toISOString();
+        state.hasUnsavedChanges = false;
+        persistSessions();
+        renderActiveSessionBanner();
+        renderLogBadge();
+        showToast('Session "' + session.name + '" saved (' + count + (count === 1 ? ' response' : ' responses') + ')');
+      });
+
+      el.openLogBtn.addEventListener('click', openDrawer);
+      el.closeLogBtn.addEventListener('click', closeDrawer);
+      el.logBackdrop.addEventListener('click', closeDrawer);
+
+      el.copyLogBtn.addEventListener('click', () => {
+        if (state.sessions.length === 0) return;
+        copyTextToClipboard(generateAllMarkdown(), 'All sessions copied as Markdown');
+      });
+
+      el.downloadLogBtn.addEventListener('click', () => {
+        if (state.sessions.length === 0) return;
+        const md = generateAllMarkdown();
+        triggerMarkdownDownload(md, 're-author-story-log-' + new Date().toISOString().slice(0, 10) + '.md');
+        showToast('Downloaded all sessions (.md)');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeSettingsModal();
+          closeSessionModal();
+          closeDrawer();
+          return;
+        }
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+
+        if (e.key === 'ArrowLeft') goToStage(state.currentStageIndex - 1, true);
+        else if (e.key === 'ArrowRight') goToStage(state.currentStageIndex + 1, true);
+        else if (e.key === ' ' && document.activeElement !== el.cardInner) {
+          e.preventDefault();
+          toggleFlip();
+        }
+      });
+
+      // =========================================================
+      // 9. INITIAL RENDER
+      // =========================================================
+      renderSettingsIndicator();
+      renderStageStepper();
+      renderCard();
+      syncJournalInputForCurrentCard();
+      renderOngoingSessionLog();
+      renderLogBadge();
+    });
+  </script>
+</body>
+</html>
