@@ -154,7 +154,7 @@
     /* Rendered Markdown styles inside summary card */
     .summary-markdown p { margin-bottom: 0.5rem; }
     .summary-markdown p:last-child { margin-bottom: 0; }
-    .summary-markdown ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.5rem; space-y: 0.25rem; }
+    .summary-markdown ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.5rem; }
     .summary-markdown li { margin-bottom: 0.25rem; }
     .summary-markdown strong { color: #f7f3ec; font-weight: 600; }
   </style>
@@ -455,7 +455,7 @@
             <textarea
               id="reflection-input"
               rows="6"
-              placeholder="Write your reflection here... Click 'Add to Session Log' to keep building on this session."
+              placeholder="Write your reflection here... It auto-saves when you move to another stage, or click 'Add to Session Log' anytime."
               class="flex-1 w-full min-h-[160px] rounded-xl bg-slatebg-950/75 border border-cream-100/15 focus:border-gold/60 focus:ring-2 focus:ring-gold/20 outline-none p-3.5 text-sm font-editorial leading-relaxed text-cream-50 placeholder:text-cream-300/60 resize-none transition custom-scroll"
             ></textarea>
 
@@ -596,7 +596,7 @@
               AI Summary Settings
             </h2>
             <p class="text-xs text-cream-200 mt-1">
-              Connect a free Groq or OpenRouter key for concise AI-powered reflection summaries. Leave blank to use Offline Synthesis.
+              AI summaries are powered securely through your AWS Lambda proxy. You can select your preferred model below.
             </p>
           </div>
           <button
@@ -638,7 +638,7 @@
 
           <div>
             <label for="ai-key-input" class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1.5">
-              API Key
+              API Key (Optional — handled by Lambda)
             </label>
             <div class="relative">
               <input
@@ -659,7 +659,7 @@
           </div>
 
           <div class="rounded-xl bg-slatebg-950/75 border border-cream-100/10 p-3 text-[11px] text-cream-200 leading-relaxed">
-            <strong class="text-sage">Privacy Note:</strong> Your API key is stored only in this browser's <code class="text-gold">localStorage</code> and sent directly to your chosen provider when you click Summarize Session — never to any third-party backend.
+            <strong class="text-sage">Note:</strong> Requests are proxied via AWS Lambda using your server-side <code class="text-gold">GROQ_API_KEY</code>. Leaving this blank will still call Lambda directly.
           </div>
 
           <div class="pt-1 flex items-center justify-between gap-2">
@@ -1473,8 +1473,45 @@
         el.cardWrapper.classList.add('animate-deck-swap');
       }
 
+      // Auto-save helper used by navigation buttons & "+ Add to Session Log"
+      function saveCurrentReflectionIfPresent(showFeedback = false) {
+        const text = el.reflectionInput.value.trim();
+        if (!text) return false;
+
+        const card = getCurrentCard();
+        const session = getActiveSession();
+        const key = String(card.id);
+        const existing = session.entries[key];
+
+        // Skip redundant write if text hasn't changed
+        if (existing && existing.reflection === text && existing.usedGentler === state.isGentler) {
+          return false;
+        }
+
+        const isUpdate = Boolean(existing);
+        session.entries[key] = {
+          cardId: card.id,
+          stage: card.stage,
+          category: card.category,
+          promptUsed: state.isGentler ? card.gentler : card.question,
+          usedGentler: state.isGentler,
+          reflection: text,
+          savedAt: new Date().toISOString(),
+        };
+        session.updatedAt = new Date().toISOString();
+        state.hasUnsavedChanges = false;
+        persistSessions();
+
+        renderStageStepper();
+        renderOngoingSessionLog();
+        if (showFeedback) {
+          showToast(isUpdate ? 'Updated in ongoing log' : 'Added to ongoing log');
+        }
+        return true;
+      }
+
       // =========================================================
-      // 5. SUMMARIZE SESSION (AI + OFFLINE FALLBACK)
+      // 5. SUMMARIZE SESSION (AWS LAMBDA PROXY + OFFLINE FALLBACK)
       // =========================================================
       function buildSessionTranscript(session) {
         const entries = Object.values(session.entries || {}).sort(
@@ -1545,9 +1582,8 @@
       }
 
       async function callOpenAICompatibleAPI(session, settings) {
-          const providerCfg = AI_PROVIDERS[settings.provider] || AI_PROVIDERS.groq;
-          
-      const LAMBDA_URL = 'https://befnq63fnv3rf7tl33r4chr6ei0ftdvl.lambda-url.us-east-1.on.aws/';
+        const providerCfg = AI_PROVIDERS[settings.provider] || AI_PROVIDERS.groq;
+        const LAMBDA_URL = 'https://befnq63fnv3rf7tl33r4chr6ei0ftdvl.lambda-url.us-east-1.on.aws/';
 
         const response = await fetch(LAMBDA_URL, {
           method: 'POST',
@@ -1585,6 +1621,9 @@
       }
 
       async function runSummarizeSession() {
+        // Auto-save current card text before summarizing
+        saveCurrentReflectionIfPresent(false);
+
         const session = getActiveSession();
         const count = getSessionEntryCount(session);
         if (count < 3) {
@@ -1597,45 +1636,32 @@
         state.isSummarizing = true;
         renderSummaryControls();
 
-        const hasKey = Boolean(state.aiSettings && state.aiSettings.apiKey);
-        if (hasKey) {
-          try {
-            const aiText = await callOpenAICompatibleAPI(session, state.aiSettings);
-            const providerCfg = AI_PROVIDERS[state.aiSettings.provider] || AI_PROVIDERS.groq;
-            session.summary = {
-              text: aiText,
-              source: providerCfg.label,
-              model: state.aiSettings.model,
-              timestamp: new Date().toISOString(),
-            };
-            session.updatedAt = new Date().toISOString();
-            persistSessions();
-            showToast('Integrative summary generated via ' + providerCfg.label);
-          } catch (err) {
-            const offlineText = generateOfflineSynthesis(session);
-            session.summary = {
-              text: offlineText,
-              source: 'Offline Synthesis',
-              model: 'local-fallback',
-              timestamp: new Date().toISOString(),
-            };
-            session.updatedAt = new Date().toISOString();
-            persistSessions();
-            el.summaryErrorText.textContent =
-              'AI request failed (' + err.message + '). Showing Offline Synthesis fallback instead.';
-            el.summaryErrorBanner.classList.remove('hidden');
-          }
-        } else {
-          const offlineText = generateOfflineSynthesis(session);
+        try {
+          const aiText = await callOpenAICompatibleAPI(session, state.aiSettings);
+          const providerCfg = AI_PROVIDERS[state.aiSettings.provider] || AI_PROVIDERS.groq;
           session.summary = {
-            text: offlineText,
-            source: 'Offline Synthesis',
-            model: 'local-template',
+            text: aiText,
+            source: providerCfg.label,
+            model: state.aiSettings.model,
             timestamp: new Date().toISOString(),
           };
           session.updatedAt = new Date().toISOString();
           persistSessions();
-          showToast('Offline summary generated (add a Groq key in Settings for AI)');
+          showToast('Integrative summary generated via ' + providerCfg.label);
+        } catch (err) {
+          console.error('Lambda/Groq call failed:', err);
+          const offlineText = generateOfflineSynthesis(session);
+          session.summary = {
+            text: offlineText,
+            source: 'Offline Synthesis',
+            model: 'local-fallback',
+            timestamp: new Date().toISOString(),
+          };
+          session.updatedAt = new Date().toISOString();
+          persistSessions();
+          el.summaryErrorText.textContent =
+            'AI request failed (' + err.message + '). Showing Offline Synthesis fallback instead.';
+          el.summaryErrorBanner.classList.remove('hidden');
         }
 
         state.isSummarizing = false;
@@ -1845,7 +1871,7 @@
           el.ongoingLogList.innerHTML =
             '<div class="h-full min-h-[130px] flex flex-col items-center justify-center text-center py-6 px-4">' +
               '<p class="font-serif text-sm text-cream-100 mb-1">No responses in this session yet</p>' +
-              '<p class="text-xs text-cream-200/70 max-w-md">Answer a card above and click <strong class="text-cream-50">+ Add to Session Log</strong>. Once you log 3+ responses, click <strong class="text-gold">Summarize Session</strong> for a concise integrative reflection.</p>' +
+              '<p class="text-xs text-cream-200/70 max-w-md">Answer a card above — it auto-saves when you click <strong class="text-cream-50">Next Stage</strong>. Once you log 3+ responses, click <strong class="text-gold">Summarize Session</strong> for a concise integrative reflection.</p>' +
             '</div>';
           return;
         }
@@ -1897,7 +1923,8 @@
             const session = getActiveSession();
             if (!session.entries || !session.entries[cardId]) return;
             delete session.entries[cardId];
-            state.hasUnsavedChanges = true;
+            session.updatedAt = new Date().toISOString();
+            persistSessions();
             renderStageStepper();
             renderCard();
             syncJournalInputForCurrentCard();
@@ -2141,6 +2168,9 @@
       // =========================================================
       function goToStage(newStageIdx, revealImmediately) {
         if (newStageIdx < 0 || newStageIdx >= CATEGORIES.length) return;
+        // Auto-save current reflection before switching stage
+        saveCurrentReflectionIfPresent(false);
+
         state.currentStageIndex = newStageIdx;
         state.isGentler = false;
         state.isFollowUpOpen = false;
@@ -2152,6 +2182,9 @@
       }
 
       function cyclePromptInCurrentStage() {
+        // Auto-save current reflection before switching prompt
+        saveCurrentReflectionIfPresent(false);
+
         const stageIdx = state.currentStageIndex;
         const pool = STAGE_POOLS[stageIdx];
         state.stagePromptIndices[stageIdx] = (state.stagePromptIndices[stageIdx] + 1) % pool.length;
@@ -2252,7 +2285,7 @@
         state.aiSettings.apiKey = '';
         saveAISettings(state.aiSettings);
         renderSettingsIndicator();
-        showToast('API key cleared — using Offline Synthesis');
+        showToast('API key cleared — Lambda proxy remains active');
       });
 
       el.settingsForm.addEventListener('submit', (e) => {
@@ -2265,9 +2298,7 @@
         saveAISettings(state.aiSettings);
         renderSettingsIndicator();
         closeSettingsModal();
-        showToast(state.aiSettings.apiKey
-          ? 'AI settings saved (' + AI_PROVIDERS[state.aiSettings.provider].label + ')'
-          : 'Settings saved (Offline Synthesis active)');
+        showToast('AI settings saved (' + AI_PROVIDERS[state.aiSettings.provider].label + ')');
       });
 
       el.newSessionBtn.addEventListener('click', () => openSessionModal('create'));
@@ -2366,28 +2397,11 @@
           el.reflectionInput.focus();
           return;
         }
-
-        const card = getCurrentCard();
-        const session = getActiveSession();
-        const key = String(card.id);
-        const isUpdate = Boolean(session.entries[key]);
-
-        session.entries[key] = {
-          cardId: card.id,
-          stage: card.stage,
-          category: card.category,
-          promptUsed: state.isGentler ? card.gentler : card.question,
-          usedGentler: state.isGentler,
-          reflection: text,
-          savedAt: new Date().toISOString(),
-        };
-        session.updatedAt = new Date().toISOString();
-        state.hasUnsavedChanges = true;
-
-        renderStageStepper();
+        const saved = saveCurrentReflectionIfPresent(true);
+        if (!saved) {
+          showToast('Already saved in ongoing log');
+        }
         renderCard();
-        renderOngoingSessionLog();
-        showToast(isUpdate ? 'Updated in ongoing log' : 'Added to ongoing log');
       });
 
       el.summarizeSessionBtn.addEventListener('click', runSummarizeSession);
@@ -2403,6 +2417,7 @@
       });
 
       el.saveSessionBtn.addEventListener('click', () => {
+        saveCurrentReflectionIfPresent(false);
         const session = getActiveSession();
         const count = getSessionEntryCount(session);
         session.updatedAt = new Date().toISOString();
