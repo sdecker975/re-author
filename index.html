@@ -249,8 +249,8 @@
 
       <!-- 2. VISUAL 5-STAGE PROGRESS ARC INDICATOR -->
       <div class="border-t border-cream-100/5 bg-slatebg-950/60">
-        <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-          <div id="stage-stepper-bar" class="flex items-center gap-1.5" aria-label="5-Stage Narrative Therapy Arc"></div>
+        <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+          <div id="stage-stepper-bar" class="flex flex-wrap items-center gap-1.5" aria-label="5-Stage Narrative Progress">
           <span id="card-counter" class="text-[11px] text-cream-200 font-medium tabular-nums shrink-0 hidden sm:inline">
             Prompt 1 of 6 in Stage 1
           </span>
@@ -1836,8 +1836,8 @@
         el.flipBtnText.textContent = state.isFlipped ? 'Flip Card' : 'Reveal Prompt';
 
         el.prevBtn.disabled = stageIdx === 0;
-        el.nextBtn.disabled = stageIdx >= CATEGORIES.length - 1;
-        el.nextBtnLabel.textContent = stageIdx === CATEGORIES.length - 1 ? 'Final Stage' : 'Next Stage';
+       el.nextBtn.disabled = false;
+       el.nextBtnLabel.textContent = stageIdx === CATEGORIES.length - 1 ? 'Finish' : 'Next Stage';
 
         el.journalStagePill.textContent = 'Stage ' + cat.stage + ' of 5';
         el.journalStagePill.style.color = cat.color;
@@ -2377,7 +2377,19 @@
       });
 
       el.prevBtn.addEventListener('click', () => goToStage(state.currentStageIndex - 1, true));
-      el.nextBtn.addEventListener('click', () => goToStage(state.currentStageIndex + 1, true));
+      el.nextBtn.addEventListener('click', () => {
+  if (state.currentStageIndex >= CATEGORIES.length - 1) {
+    if (el.reflectionInput.value.trim()) {
+      el.saveJournalBtn.click();
+    }
+    const logSection = document.getElementById('ongoing-session-log') || el.ongoingLogList;
+    if (logSection) {
+      logSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  } else {
+    goToStage(state.currentStageIndex + 1, true);
+  }
+});
       el.swapPromptBtn.addEventListener('click', cyclePromptInCurrentStage);
 
       el.reflectionInput.addEventListener('input', () => {
