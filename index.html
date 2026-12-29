@@ -2378,18 +2378,19 @@
 
       el.prevBtn.addEventListener('click', () => goToStage(state.currentStageIndex - 1, true));
       el.nextBtn.addEventListener('click', () => {
-  if (state.currentStageIndex >= CATEGORIES.length - 1) {
-    if (el.reflectionInput.value.trim()) {
-      el.saveJournalBtn.click();
-    }
-    const logSection = document.getElementById('ongoing-session-log') || el.ongoingLogList;
-    if (logSection) {
-      logSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  } else {
-    goToStage(state.currentStageIndex + 1, true);
-  }
-});
+        if (state.currentStageIndex >= CATEGORIES.length - 1) {
+          if (el.reflectionInput.value.trim()) {
+            saveCurrentReflectionIfPresent(true);
+            renderCard();
+          }
+          const logSection = document.getElementById('ongoing-session-log') || el.ongoingLogList;
+          if (logSection) {
+            logSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        } else {
+          goToStage(state.currentStageIndex + 1, true);
+        }
+      });
       el.swapPromptBtn.addEventListener('click', cyclePromptInCurrentStage);
 
       el.reflectionInput.addEventListener('input', () => {
